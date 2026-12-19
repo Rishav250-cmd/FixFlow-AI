@@ -1,0 +1,13 @@
+
+[
+  {"hostel_id":"H01","name":"Hostel A","type":"boys","capacity":200,"occupied":180,"department":"Hostel Administration"},
+  {"hostel_id":"H02","name":"Hostel B","type":"boys","capacity":200,"occupied":175,"department":"Hostel Administration"},
+  {"hostel_id":"H03","name":"Hostel C","type":"boys","capacity":180,"occupied":160,"department":"Hostel Administration"},
+  {"hostel_id":"H04","name":"Hostel D","type":"boys","capacity":180,"occupied":150,"department":"Hostel Administration"},
+  {"hostel_id":"H05","name":"Hostel E","type":"girls","capacity":150,"occupied":135,"department":"Hostel Administration"},
+  {"hostel_id":"H06","name":"Hostel F","type":"girls","capacity":150,"occupied":140,"department":"Hostel Administration"},
+  {"hostel_id":"H07","name":"Hostel G","type":"girls","capacity":120,"occupied":110,"department":"Hostel Administration"},
+  {"hostel_id":"H08","name":"Hostel H","type":"boys","capacity":160,"occupied":145,"department":"Hostel Administration"},
+  {"hostel_id":"H09","name":"Hostel I","type":"boys","capacity":160,"occupied":130,"department":"Hostel Administration"},
+  {"hostel_id":"H10","name":"Hostel J","type":"girls","capacity":120,"occupied":105,"department":"Hostel Administration"}
+]
