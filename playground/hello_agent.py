@@ -15,6 +15,23 @@ SERVER_SCRIPT = Path(__file__).resolve().with_name("hello_server.py")
 USER_MESSAGE = "The fan in room 214 is making a loud noise. Check the room and report it."
 
 
+def readable_content(content: object) -> str:
+    """Turn LangChain text blocks into plain text for the terminal."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        text_blocks = [
+            block["text"]
+            for block in content
+            if isinstance(block, dict)
+            and block.get("type") == "text"
+            and isinstance(block.get("text"), str)
+        ]
+        if text_blocks:
+            return "\n".join(text_blocks)
+    return str(content)
+
+
 async def main() -> None:
     # Read GOOGLE_API_KEY from the project-root .env file into this process environment.
     load_dotenv(PROJECT_ROOT / ".env")
@@ -56,9 +73,10 @@ async def main() -> None:
                         print(f"Tool call: {tool_call['name']}")
                         print(f"Arguments: {tool_call['args']}")
                     if not message.tool_calls:
-                        final_answer = message.content
+                        final_answer = readable_content(message.content)
                 elif isinstance(message, ToolMessage):
-                    print(f"Tool result ({message.name}): {message.content}\n")
+                    result = readable_content(message.content)
+                    print(f"Tool result ({message.name}): {result}\n")
 
     print("Final answer:")
     print(final_answer if final_answer is not None else "The agent did not return a final answer.")
