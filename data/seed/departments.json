@@ -1,0 +1,33 @@
+
+[
+  {
+    "department_id": "D01",
+    "name": "Electrical Maintenance",
+    "category": "maintenance"
+  },
+  {
+    "department_id": "D02",
+    "name": "Plumbing",
+    "category": "maintenance"
+  },
+  {
+    "department_id": "D03",
+    "name": "Civil Maintenance",
+    "category": "maintenance"
+  },
+  {
+    "department_id": "D04",
+    "name": "Housekeeping",
+    "category": "facility"
+  },
+  {
+    "department_id": "D05",
+    "name": "Network and IT",
+    "category": "technical"
+  },
+  {
+    "department_id": "D06",
+    "name": "Hostel Administration",
+    "category": "administration"
+  }
+]
