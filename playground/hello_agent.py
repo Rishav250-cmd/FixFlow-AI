@@ -56,7 +56,7 @@ async def main() -> None:
     # The adapter turns each discovered MCP tool into a LangChain tool; the ReAct graph
     # gives those tools to Gemini and runs each requested tool call before asking Gemini again.
     model = ChatGoogleGenerativeAI(model="gemini-3.8-flash")
-    agent = create_react_agent(model, tools)
+    agent = create_react_agent(model, tools,recursion_limit=5)
 
     print(f"User: {USER_MESSAGE}\n")
     final_answer = None
