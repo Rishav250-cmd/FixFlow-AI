@@ -1,0 +1,62 @@
+# Scheduling MCP
+
+Run these commands in VS Code PowerShell from the repository root using the
+Phase 1 virtual environment. Scheduling uses Python's built-in SQLite library.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m mcp_servers.scheduling.server
+```
+
+In a second terminal, start Inspector:
+
+```powershell
+npx.cmd --yes @modelcontextprotocol/inspector --transport http --server-url http://127.0.0.1:8001/mcp
+```
+
+Connect, open **Tools**, then list the four tools. Scheduling uses port 8001 so
+Maintenance can use port 8000 at the same time.
+
+## Try a reservation
+
+Pick a future date. In the examples below, replace `YYYY-MM-DD` with that date.
+Use whole-minute ISO timestamps with an explicit UTC offset for each tool.
+
+1. Call `get_available_slots` with `technician_id=T01`,
+   `window_start=YYYY-MM-DDT14:00+05:30`, `window_end=YYYY-MM-DDT15:00+05:30`
+   and `duration_minutes=30`. A fresh calendar offers two half-hour slots.
+2. Call `reserve_appointment_slot` with `complaint_id=CF-1001`,
+   `technician_id=T01` and the `start` and `end` copied from the first slot.
+   Save the returned `reservation_id`. An identical retry returns the same ID.
+3. Try reserving an overlapping slot for the same technician and a different
+   complaint. Inspector shows a conflict. An appointment that starts exactly
+   when another ends is allowed.
+4. Call `confirm_appointment` with the reservation ID. In the standalone server,
+   expect a tool error requesting matching admin approval.
+5. Call `cancel_reservation` with the same ID. Search again to see the slot
+   reappear. An abandoned hold also releases the slot automatically at expiry.
+
+## Demo calendar and integration
+
+- The synthetic shift is daily 09:00–17:00 at UTC+05:30 for technicians marked
+  available in the existing technician seed. A busy technician has no slots.
+  Search takes the student's free window (up to seven days) and returns
+  non-overlapping options of the requested duration, up to eight hours.
+- Reservations persist across restarts in `data/local-scheduling/calendar.sqlite3`.
+  Set `FIXFLOW_SCHEDULING_DB` to use another file. Each write transaction checks
+  existing bookings before changing the calendar. A complaint can have one active
+  reservation. Holds expire after 15 minutes or at the slot start, whichever
+  comes first. A confirmed booking keeps the same reservation ID.
+- The Scheduling Agent should pass a routed complaint ID, select a slot within
+  the student's window, then give the hold to the approval workflow. The local
+  calendar treats complaint IDs as references supplied by that workflow.
+- Rishav's integration point is `read_admin_approval(reservation_id)` in
+  `server.py`. The proposed trusted record contains `approval_id`,
+  `decision="approved"`, and the exact `reservation_id`, `complaint_id`,
+  `technician_id`, `start` and `end` from the hold. The tool accepts only the
+  reservation ID from its caller. Tests supply approval records in memory.
+- On an admin edit, cancel the old hold and request a new one. An expired hold
+  also requires a new reservation and approval. After confirming, the
+  orchestrator can use the reservation ID when creating the job and notifications.
+  For hosted integration, connect the team approval store and persistent
+  shared calendar, and replace the synthetic shifts with the agreed roster.
