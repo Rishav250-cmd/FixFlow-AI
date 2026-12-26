@@ -14,7 +14,7 @@ In a second terminal, start Inspector:
 npx.cmd --yes @modelcontextprotocol/inspector --transport http --server-url http://127.0.0.1:8001/mcp
 ```
 
-Connect, open **Tools**, then list the four tools. Scheduling uses port 8001 so
+Connect, open **Tools**, then list the tools. Scheduling uses port 8001 so
 Maintenance can use port 8000 at the same time.
 
 ## Try a reservation
@@ -43,6 +43,8 @@ Use whole-minute ISO timestamps with an explicit UTC offset for each tool.
   Search takes the student's free window (up to seven days) and returns
   non-overlapping options of the requested duration, up to eight hours.
 - Reservations persist across restarts in `data/local-scheduling/calendar.sqlite3`.
+  The agent calls `get_active_reservation(complaint_id)` to recover a live hold
+  or a confirmed booking. An empty lookup returns `{"status": "none"}`.
   Set `FIXFLOW_SCHEDULING_DB` to use another file. Each write transaction checks
   existing bookings before changing the calendar. A complaint can have one active
   reservation. Holds expire after 15 minutes or at the slot start, whichever

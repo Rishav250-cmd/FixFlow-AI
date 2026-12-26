@@ -51,6 +51,21 @@ def reservation(row) -> dict:
     return result
 
 
+def active_for_complaint(db, complaint, now):
+    return db.execute("""
+        SELECT * FROM reservations WHERE complaint_id = ?
+        AND (status = 'confirmed' OR (status = 'held' AND expires > ?))
+    """, (complaint, now)).fetchone()
+
+
+@mcp.tool()
+def get_active_reservation(complaint_id: str) -> dict:
+    """Recover a complaint's live hold or confirmed appointment when retrying scheduling."""
+    with calendar() as db:
+        row = active_for_complaint(db, complaint_id.strip().upper(), int(time.time()))
+        return reservation(row) if row else {"status": "none"}
+
+
 @mcp.tool()
 def get_available_slots(technician_id: str, window_start: str, window_end: str,
                         duration_minutes: int) -> list[dict]:
@@ -98,10 +113,7 @@ def reserve_appointment_slot(complaint_id: str, technician_id: str, start: str, 
         now = int(time.time())
         if begin <= now:
             raise ValueError("The slot must start in the future")
-        existing = db.execute("""
-            SELECT * FROM reservations WHERE complaint_id = ?
-            AND (status = 'confirmed' OR (status = 'held' AND expires > ?))
-        """, (complaint, now)).fetchone()
+        existing = active_for_complaint(db, complaint, now)
         if existing:
             if (existing["technician_id"], existing["start"], existing["end"]) == (tech, begin, finish):
                 return reservation(existing)
