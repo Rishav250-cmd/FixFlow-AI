@@ -3,6 +3,30 @@
 This local server stores in-app messages and captures simulated emails in SQLite.
 It uses the existing Phase 1 Python environment. No email credentials are needed.
 
+## Tools
+
+| Tool | Purpose | Inputs | Output |
+| --- | --- | --- | --- |
+| `create_in_app_notification` | Put one message in a user's inbox | `event_id`, `recipient_id`, `complaint_id`, `kind` (all text) | `{"notification_id", "status"}`, with status `stored` |
+| `send_email_notification` | Simulate one email | The same four, plus `email` (text) | `{"notification_id", "status"}`, with status `simulated` or `failed` |
+| `list_in_app_notifications` | Show one user's inbox, newest first | `recipient_id` (text) | A list of inbox messages |
+
+`kind` is `status_update`, `reminder`, `escalation` or `assignment_confirmed`. The server
+writes the subject and message itself. Invalid input raises a tool error.
+
+An **inbox message** has these fields:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `notification_id` | whole number | |
+| `event_id` | text | The same event never creates a second message |
+| `recipient_id` | text | Such as `S01` |
+| `complaint_id` | text | Such as `CF-1001` |
+| `kind` | text | One of the four kinds above |
+| `subject`, `message` | text | |
+| `status` | text | `stored` |
+| `created_at` | text | UTC without an offset, such as `2027-01-03 04:35:00` |
+
 ## Run and try it
 
 From the repository root in VS Code PowerShell:
