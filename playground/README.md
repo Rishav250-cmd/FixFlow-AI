@@ -1,6 +1,12 @@
 # FixFlow MCP and LangGraph demo
 
-This folder contains a small MCP server and an agent that uses its tools.
+This folder contains a small MCP server and one LangGraph agent per team member. Each agent loads tools from a different MCP server through `langchain-mcp-adapters`.
+
+| Agent | MCP server it calls |
+| --- | --- |
+| `hello_agent.py` (Rishav) | `playground/hello_server.py` |
+| `krishna_agent.py` (Krishna) | `mcp_servers/maintenance/server.py` |
+| `soumya_agent.py` (Soumya) | `mcp_servers/directory/server.py` |
 
 ## The pieces
 
@@ -13,7 +19,7 @@ This folder contains a small MCP server and an agent that uses its tools.
 From the repository root, create and activate a virtual environment, then install the dependencies:
 
 ```bash
-python3.14 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -24,10 +30,55 @@ Copy the example environment file and add your Google AI Studio API key as the v
 cp .env.example .env
 ```
 
-Then run the agent:
+Then run any of the agents:
 
 ```bash
 python playground/hello_agent.py
+python playground/krishna_agent.py
+python playground/soumya_agent.py
 ```
 
-The agent starts `hello_server.py` over stdio, loads its tools, asks Gemini to check room 214 and report the fan issue, then prints each tool call and result followed by Gemini's final answer. The room details and complaint registration are fictional; no real maintenance request is sent.
+If the default Gemini model is overloaded, the agent can hang while it retries. Set another model in `.env`, such as `GEMINI_MODEL=gemini-3.5-flash-lite`.
+
+`hello_agent.py` starts `hello_server.py` over stdio, loads its tools, asks Gemini to check room 214 and report the fan issue, then prints each tool call and result followed by Gemini's final answer. The room details and complaint registration are fictional; no real maintenance request is sent.
+
+## Check without an API key
+
+```bash
+python -m unittest tests.test_day1_agents -v
+```
+
+A scripted model stands in for Gemini, but the MCP servers and tool calls are real.
+
+## Recorded runs
+
+Run on 26 December 2026 with `GEMINI_MODEL=gemini-3.5-flash-lite`. Excerpts; server logs and some result fields are left out.
+
+`hello_agent.py`:
+
+```text
+Tool call: get_room_info
+Arguments: {'room_number': '214'}
+Tool call: report_issue
+Arguments: {'room_number': '214', 'description': 'The fan is making a loud noise.'}
+Tool result (report_issue): {"complaint_id": "CF-1001", "status": "registered", ...}
+Tool result (get_room_info): {"building": "Hostel B", "floor": 1, "occupant_count": 1}
+```
+
+`krishna_agent.py`:
+
+```text
+Tool call: get_technician_workload {'technician_id': 'T01'}
+Tool call: get_maintenance_job {'complaint_id': 'CF-1002'}
+Tool result (get_technician_workload): {"technician_id": "T01", "active_jobs": 5}
+Tool result (get_maintenance_job): {"complaint_id": "CF-1002", "status": "closed", ...}
+```
+
+`soumya_agent.py`:
+
+```text
+Tool call: get_hostel_info {'hostel_id': 'H02'}
+Tool call: get_department_info {'department_id': 'D01'}
+Tool result (get_hostel_info): {"hostel_id": "H02", "name": "Hostel B", ...}
+Tool result (get_department_info): {"department_id": "D01", "name": "Electrical Maintenance", ...}
+```

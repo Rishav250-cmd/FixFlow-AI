@@ -154,7 +154,7 @@ Each campus service is an independent MCP server whose tools the agents discover
 | --- | --- |
 | Agents and orchestration | LangGraph, LangChain MCP adapters |
 | MCP servers | Python MCP SDK (FastMCP) |
-| LLM | Gemini or Groq (development), configurable |
+| LLM | Gemini, through `langchain-google-genai` |
 | Voice | Browser Web Speech API or Whisper |
 | API server | FastAPI |
 | Database | PostgreSQL with pgvector (Supabase) |
@@ -180,86 +180,82 @@ fixflow/
 │   └── knowledge/
 ├── data/seed/           Synthetic campus data
 ├── docs/                Architecture diagrams and screenshots
+├── playground/          Day 1 demo agents, one per team member
+├── tests/               Python tests
+├── requirements.txt
 ├── .env.example
 └── README.md
 ```
 
 ## Getting started
 
+The API server, database and login are not built yet. These steps run what exists today: the MCP servers, the demo agents, the tests and the frontend shell.
+
 ### Prerequisites
 
 - Python 3.11 or later
-- Node.js 20 or later
-- PostgreSQL 15 or later with the pgvector extension (or a Supabase project)
-- An API key for your LLM provider
+- Node.js 20.19 or later in the 20.x line, or 22.12 or later
+- A Gemini API key from Google AI Studio, only for running the agents live
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-org>/fixflow.git
-cd fixflow
+git clone https://github.com/Rishav250-cmd/FixFlow-AI.git
+cd FixFlow-AI
 ```
 
-### 2. Set up the backend
+### 2. Set up Python
+
+Run every Python command from the repository root.
 
 ```bash
-cd backend
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate        # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp ../.env.example ../.env       # then fill in your values
+cp .env.example .env             # then set GOOGLE_API_KEY
 ```
 
-### 3. Create the database and load sample data
+### 3. Run the demo agents
 
 ```bash
-python -m scripts.init_db
-python -m scripts.seed           # 10 hostels, 6 departments, 15 technicians, 200 past complaints
+python playground/hello_agent.py
+python playground/krishna_agent.py
+python playground/soumya_agent.py
 ```
+
+Each agent starts its own MCP server and prints every tool call. See [playground/README.md](playground/README.md).
 
 ### 4. Start the MCP servers
 
+Run each server in its own terminal:
+
 ```bash
-python -m mcp_servers.run_all
+python -m mcp_servers.maintenance.server     # http://127.0.0.1:8000/mcp
+python -m mcp_servers.scheduling.server      # http://127.0.0.1:8001/mcp
+python -m mcp_servers.notification.server    # http://127.0.0.1:8002/mcp
 ```
 
-### 5. Start the API server
+The Campus Directory server runs over stdio, so the agents that use it start it themselves.
+
+### 5. Start the frontend
 
 ```bash
-uvicorn api.main:app --reload --port 8000
-```
-
-API docs are then available at `http://localhost:8000/docs`.
-
-### 6. Start the frontend
-
-```bash
-cd ../frontend
+cd frontend
 npm install
 npm run dev
 ```
 
 Open `http://localhost:5173`.
 
-### Test logins (sample data)
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Student | `student@fixflow.test` | set in `data/seed` |
-| Technician | `tech@fixflow.test` | set in `data/seed` |
-| Admin | `admin@fixflow.test` | set in `data/seed` |
-
 ## Environment variables
 
 | Variable | Description |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string |
-| `LLM_PROVIDER` | `gemini`, `groq` or another supported provider |
-| `LLM_API_KEY` | API key for the LLM provider |
-| `EMAIL_API_KEY` | Resend API key, or SMTP settings below |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Optional, if using SMTP |
-| `JWT_SECRET` | Secret used to sign login tokens |
-| `FRONTEND_URL` | Allowed origin for the API |
+| `LLM_PROVIDER` | `gemini` |
+| `GOOGLE_API_KEY` | Gemini API key |
+| `GEMINI_MODEL` | Optional. Uses another Gemini model, for example when the default is overloaded |
+
+The database, email and login variables will be added to `.env.example` with the features that need them.
 
 Never commit your `.env` file.
 
@@ -290,16 +286,17 @@ Never commit your `.env` file.
 ## Testing
 
 ```bash
-# Backend and agent tests
-cd backend
-pytest
+# Python tests, from the repository root
+python -m unittest discover -s tests -v
 
-# Frontend tests
-cd ../frontend
-npm test
+# Frontend build check
+cd frontend
+npm run build
 ```
 
-The agent test set has 30 sample complaints with expected categories. The target is at least 25 of 30 classified correctly.
+The tests need no API key.
+
+Planned: an agent test set of 30 sample complaints with expected categories. The target is at least 25 of 30 classified correctly.
 
 ## Roadmap
 
