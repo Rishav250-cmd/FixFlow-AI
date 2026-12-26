@@ -14,6 +14,21 @@ A complaint counts toward workload once when its assigned technician matches and
 its status is `assigned` or `in_progress`. A known technician with no active jobs
 has a workload of zero.
 
+The seed files still contain the status `closed`, so these tools return it. The planned
+database does not have it: a closed complaint becomes `resolved`.
+
+## Proposed tool
+
+**Proposed, not built, to be confirmed by Krishna.** It needs the shared database, because
+the current tools only read the seed files.
+
+| Tool | Purpose | Arguments | Result |
+| --- | --- | --- | --- |
+| `create_assignment` | Create the job after a booking is confirmed, and set the complaint to `assigned` | `reservation_id` (text) | `assignment_id`, `reservation_id`, `decided_by` (the admin who approved) and `recipients` (user IDs mapped to email addresses) |
+
+It must refuse a reservation that is not `confirmed`. Calling it again with the same
+reservation returns the same assignment.
+
 ## Run in VS Code
 
 Open a PowerShell terminal in the repository root. On a fresh checkout, set up

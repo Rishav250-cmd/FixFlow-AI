@@ -17,6 +17,34 @@ npx.cmd --yes @modelcontextprotocol/inspector --transport http --server-url http
 Connect, open **Tools**, then list the tools. Scheduling uses port 8001 so
 Maintenance can use port 8000 at the same time.
 
+## Tools
+
+| Tool | Purpose | Inputs | Output |
+| --- | --- | --- | --- |
+| `get_active_reservation` | Find a complaint's live hold or confirmed booking, for example on a retry | `complaint_id` (text) | A reservation, or `{"status": "none"}` |
+| `get_available_slots` | List a technician's free slots in the student's window | `technician_id` (text), `window_start`, `window_end` (time), `duration_minutes` (whole number, 1 to 480) | A list of `{"start", "end"}`. Empty if the technician is busy or nothing is free. |
+| `reserve_appointment_slot` | Hold one slot for up to 15 minutes | `complaint_id`, `technician_id` (text), `start`, `end` (time) | A reservation with status `held` |
+| `confirm_appointment` | Confirm a live hold that an admin has approved | `reservation_id` (text) | A reservation with status `confirmed` |
+| `cancel_reservation` | Release a hold. Confirmed bookings cannot be cancelled. | `reservation_id` (text) | A reservation with status `cancelled` |
+
+A **time** is ISO 8601 text in whole minutes with an offset, such as
+`2027-01-04T14:00+05:30`. Invalid input or a broken rule raises a tool error.
+
+A **reservation** has these fields:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `reservation_id` | text | UUID |
+| `complaint_id` | text | Such as `CF-1001` |
+| `technician_id` | text | Such as `T01` |
+| `status` | text | `held`, `confirmed` or `cancelled` |
+| `start`, `end` | time | Campus time, `+05:30` |
+| `expires_at` | time | Only present while the status is `held` |
+
+**Proposed, not built, to be confirmed by Krishna:** `complete_appointment(reservation_id)`
+marks a confirmed booking as `completed` when the job is done and returns the reservation.
+Without it, a reopened complaint finds its old booking and never gets a new one.
+
 ## Try a reservation
 
 Pick a future date. In the examples below, replace `YYYY-MM-DD` with that date.

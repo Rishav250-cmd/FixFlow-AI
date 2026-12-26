@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 860" width="1240" height="860" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Admin screen: approval queue with one proposal open">
+<rect width="1240" height="860" fill="#e2e8f0"/>
+<rect x="20" y="20" width="1200" height="820" rx="12" fill="#ffffff" stroke="#1e293b"/>
+<text x="44" y="58" font-size="20" fill="#1e293b" font-weight="700" text-anchor="start">FixFlow</text>
+<text x="170" y="57" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Approvals (3)</text>
+<text x="300" y="57" font-size="14" fill="#64748b" text-anchor="start">Complaints</text>
+<text x="410" y="57" font-size="14" fill="#64748b" text-anchor="start">Dashboard</text>
+<text x="515" y="57" font-size="14" fill="#64748b" text-anchor="start">Audit log</text>
+<line x1="170" y1="70" x2="268" y2="70" stroke="#1e293b" stroke-width="3"/>
+<text x="1196" y="57" font-size="13" fill="#64748b" text-anchor="end">Admin 01 · Log out</text>
+<line x1="20" y1="78" x2="1220" y2="78" stroke="#cbd5e1"/>
+<rect x="44" y="96" width="276" height="64" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="60" y="136" font-size="22" fill="#1e293b" font-weight="700" text-anchor="start">3</text>
+<text x="304" y="134" font-size="13" fill="#64748b" text-anchor="end">Waiting for approval</text>
+<rect x="336" y="96" width="276" height="64" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="352" y="136" font-size="22" fill="#1e293b" font-weight="700" text-anchor="start">2</text>
+<text x="596" y="134" font-size="13" fill="#64748b" text-anchor="end">Overdue</text>
+<rect x="628" y="96" width="276" height="64" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="644" y="136" font-size="22" fill="#1e293b" font-weight="700" text-anchor="start">0</text>
+<text x="888" y="134" font-size="13" fill="#64748b" text-anchor="end">Failed runs</text>
+<rect x="920" y="96" width="276" height="64" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="936" y="136" font-size="22" fill="#1e293b" font-weight="700" text-anchor="start">41.5 h</text>
+<text x="1180" y="134" font-size="13" fill="#64748b" text-anchor="end">Average time to resolve</text>
+<rect x="44" y="176" width="1152" height="38" rx="6" fill="#ffffff" stroke="#1e293b"/>
+<text x="60" y="200" font-size="13" fill="#1e293b" font-weight="700" text-anchor="start">Recurring fault:</text>
+<text x="164" y="200" font-size="13" fill="#1e293b" text-anchor="start">Hostel B, Electrical: 6 complaints in 30 days</text>
+<text x="44" y="248" font-size="15" fill="#1e293b" font-weight="700" text-anchor="start">Waiting for you</text>
+<rect x="44" y="262" width="380" height="96" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="288" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Sparks from a power socket</text>
+<text x="60" y="308" font-size="12" fill="#64748b" text-anchor="start">CF-1204 · Hostel E, 118</text>
+<rect x="60" y="322" width="75.6" height="20" rx="10" fill="#1e293b" stroke="#1e293b"/>
+<text x="97.8" y="336" font-size="11" fill="#ffffff" text-anchor="middle">Emergency</text>
+<rect x="141.6" y="322" width="107.60000000000001" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="195.4" y="336" font-size="11" fill="#1e293b" text-anchor="middle">Check proposal</text>
+<text x="408" y="336" font-size="12" fill="#64748b" text-anchor="end">5 min</text>
+<rect x="44" y="370" width="380" height="96" rx="6" fill="#f1f5f9" stroke="#1e293b"/>
+<text x="60" y="396" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Ceiling fan is noisy and slow</text>
+<text x="60" y="416" font-size="12" fill="#64748b" text-anchor="start">CF-1201 · Hostel B, 214</text>
+<rect x="60" y="430" width="43.6" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="81.8" y="444" font-size="11" fill="#1e293b" text-anchor="middle">High</text>
+<rect x="109.6" y="430" width="107.60000000000001" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="163.4" y="444" font-size="11" fill="#1e293b" text-anchor="middle">Check proposal</text>
+<text x="408" y="444" font-size="12" fill="#64748b" text-anchor="end">20 min</text>
+<rect x="44" y="478" width="380" height="96" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="60" y="504" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Strange smell near stairs</text>
+<text x="60" y="524" font-size="12" fill="#64748b" text-anchor="start">CF-1203 · Hostel C</text>
+<rect x="60" y="538" width="62.800000000000004" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="91.4" y="552" font-size="11" fill="#1e293b" text-anchor="middle">Not set</text>
+<rect x="128.8" y="538" width="114.0" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="185.8" y="552" font-size="11" fill="#1e293b" text-anchor="middle">Needs your help</text>
+<text x="408" y="552" font-size="12" fill="#64748b" text-anchor="end">12 min</text>
+<text x="44" y="612" font-size="12" fill="#64748b" text-anchor="start">&quot;Needs your help&quot; means the agents could not decide.</text>
+<text x="44" y="630" font-size="12" fill="#64748b" text-anchor="start">It opens a short form instead of a proposal.</text>
+<rect x="444" y="262" width="752" height="554" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="468" y="296" font-size="18" fill="#1e293b" font-weight="700" text-anchor="start">Ceiling fan is noisy and slow</text>
+<rect x="468" y="310" width="101.2" height="20" rx="10" fill="#1e293b" stroke="#1e293b"/>
+<text x="518.6" y="324" font-size="11" fill="#ffffff" text-anchor="middle">High priority</text>
+<rect x="575.2" y="310" width="82.0" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="616.2" y="324" font-size="11" fill="#1e293b" text-anchor="middle">Electrical</text>
+<rect x="663.2" y="310" width="101.2" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="713.8000000000001" y="324" font-size="11" fill="#1e293b" text-anchor="middle">Hostel B, 214</text>
+<text x="468" y="362" font-size="12" fill="#64748b" text-anchor="start">Student wrote</text>
+<text x="468" y="382" font-size="13" fill="#1e293b" text-anchor="start">My hostel room fan is not working properly and makes a loud noise.</text>
+<rect x="1056" y="284" width="116" height="92" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="1114" y="334" font-size="12" fill="#64748b" text-anchor="middle">photo</text>
+<rect x="468" y="402" width="704" height="96" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="486" y="428" font-size="12" fill="#64748b" text-anchor="start">Proposed booking</text>
+<text x="486" y="454" font-size="16" fill="#1e293b" font-weight="700" text-anchor="start">Technician 02  ·  Mon 4 Jan, 14:00 – 14:30</text>
+<text x="486" y="480" font-size="12" fill="#64748b" text-anchor="start">If this time is taken before you approve, you get a new proposal.</text>
+<text x="468" y="528" font-size="13" fill="#1e293b" font-weight="700" text-anchor="start">Why the agents chose this</text>
+<text x="468" y="552" font-size="12" fill="#64748b" text-anchor="start">Department</text>
+<text x="556" y="552" font-size="13" fill="#1e293b" text-anchor="start">Electrical fault in a hostel room</text>
+<text x="468" y="575" font-size="12" fill="#64748b" text-anchor="start">Technician</text>
+<text x="556" y="575" font-size="13" fill="#1e293b" text-anchor="start">T02 has 1 active job. Chosen by workload, then earliest opening.</text>
+<text x="468" y="598" font-size="12" fill="#64748b" text-anchor="start">Similar</text>
+<text x="556" y="598" font-size="13" fill="#1e293b" text-anchor="start">CF-1190, Fan not working, room 310 (assigned)</text>
+<text x="468" y="621" font-size="12" fill="#64748b" text-anchor="start">Repeat</text>
+<text x="556" y="621" font-size="13" fill="#1e293b" text-anchor="start">6 complaints here in 30 days</text>
+<rect x="468" y="650" width="170" height="40" rx="6" fill="#1e293b" stroke="#1e293b"/>
+<text x="553.0" y="675.0" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">Approve</text>
+<rect x="650" y="650" width="210" height="40" rx="6" fill="#ffffff" stroke="#1e293b"/>
+<text x="755.0" y="675.0" font-size="13" fill="#1e293b" font-weight="700" text-anchor="middle">Change technician or time</text>
+<rect x="872" y="650" width="120" height="40" rx="6" fill="#ffffff" stroke="#1e293b"/>
+<text x="932.0" y="675.0" font-size="13" fill="#1e293b" font-weight="700" text-anchor="middle">Reject</text>
+<rect x="468" y="706" width="704" height="92" rx="6" fill="#ffffff" stroke="#64748b" stroke-dasharray="4 4"/>
+<text x="484" y="728" font-size="12" fill="#64748b" text-anchor="start">Opens after &quot;Change technician or time&quot;:</text>
+<rect x="484" y="740" width="220" height="40" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="496" y="765" font-size="13" fill="#1e293b" text-anchor="start">Technician 01 (5 jobs)</text>
+<text x="684" y="765" font-size="13" fill="#64748b" text-anchor="start">▾</text>
+<rect x="716" y="740" width="250" height="40" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="728" y="765" font-size="13" fill="#1e293b" text-anchor="start">Free slot: 14:30 – 15:00</text>
+<text x="946" y="765" font-size="13" fill="#64748b" text-anchor="start">▾</text>
+<rect x="978" y="740" width="178" height="40" rx="6" fill="#1e293b" stroke="#1e293b"/>
+<text x="1067.0" y="765.0" font-size="13" fill="#ffffff" font-weight="700" text-anchor="middle">Approve this change</text>
+</svg>
