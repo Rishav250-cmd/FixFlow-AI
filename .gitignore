@@ -19,5 +19,6 @@ dist/
 node_modules/
 npm-debug.log*
 /data/local-scheduling/
+/data/local-notifications/
 yarn-debug.log*
 pnpm-debug.log*
