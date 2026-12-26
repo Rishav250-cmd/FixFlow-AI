@@ -1,7 +1,7 @@
 # Seed data
 
-Sample data for building and testing FixFlow: 10 hostels, 6 departments, 15 technicians and
-200 past complaints.
+Sample data for building and testing FixFlow: 10 hostels, 6 departments, 15 technicians,
+10 students, 2 admins and 200 past complaints.
 
 ## What is real and what is not
 
@@ -12,7 +12,7 @@ Sample data for building and testing FixFlow: 10 hostels, 6 departments, 15 tech
 | `floors` for the other hostels (3) | Project assumption |
 | **Room number formats** | **Project assumption, not official data** |
 | `occupied` | Synthetic: 90% of `capacity` |
-| Departments, technicians and complaints | Synthetic. No real names, phone numbers or emails. |
+| Departments, technicians, students, admins and complaints | Synthetic. No real names, phone numbers or emails. |
 
 FixFlow is a student project. The complaints do not describe real faults in these hostels.
 
@@ -40,3 +40,7 @@ python -m unittest tests.test_seed_data -v
 ```
 
 The second command stops if a complaint has a room that does not exist.
+
+To load the data into the database, see the
+[Complaint server](../../mcp_servers/complaint/README.md). It loads the seed data only into an
+empty database, so later changes to these files do not reach a database that is already loaded.

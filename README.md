@@ -169,7 +169,8 @@ fixflow/
 ├── frontend/            React app: student, technician and admin views
 ├── backend/
 │   ├── api/             FastAPI routes, login, approvals
-│   ├── orchestrator/    LangGraph graph and the 5 agents
+│   ├── agents/          The agents and their helpers
+│   ├── orchestrator/    LangGraph graph and its shared state
 │   └── prompts/         Agent prompts, kept out of code
 ├── mcp_servers/
 │   ├── complaint/
@@ -178,10 +179,13 @@ fixflow/
 │   ├── scheduling/
 │   ├── notification/
 │   └── knowledge/
-├── data/seed/           Synthetic campus data
+├── data/
+│   ├── seed/            Synthetic campus data
+│   └── evaluation/      30 labelled complaints for checking the AI
 ├── docs/                Architecture diagrams and screenshots
-├── playground/          Day 1 demo agents, one per team member
+├── playground/          Demo agents and the live AI check
 ├── tests/               Python tests
+├── docker-compose.yml   Local PostgreSQL database
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -189,13 +193,14 @@ fixflow/
 
 ## Getting started
 
-The API server, database and login are not built yet. These steps run what exists today: the MCP servers, the demo agents, the tests and the frontend shell.
+The API server, the full agent graph and login are not built yet. These steps run what exists today: the MCP servers, the database, the demo agents, the tests and the frontend shell.
 
 ### Prerequisites
 
 - Python 3.11 or later
 - Node.js 20.19 or later in the 20.x line, or 22.12 or later
-- A Gemini API key from Google AI Studio, only for running the agents live
+- A Gemini API key from Google AI Studio, for running the agents live and for the Complaint server
+- Docker, only for the Complaint server's database
 
 ### 1. Clone the repository
 
@@ -212,7 +217,7 @@ Run every Python command from the repository root.
 python3 -m venv .venv
 source .venv/bin/activate        # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env             # then set GOOGLE_API_KEY
+cp .env.example .env             # then set GOOGLE_API_KEY and check DATABASE_URL
 ```
 
 ### 3. Run the demo agents
@@ -233,6 +238,14 @@ Run each server in its own terminal:
 python -m mcp_servers.maintenance.server     # http://127.0.0.1:8000/mcp
 python -m mcp_servers.scheduling.server      # http://127.0.0.1:8001/mcp
 python -m mcp_servers.notification.server    # http://127.0.0.1:8002/mcp
+python -m mcp_servers.complaint.server       # http://127.0.0.1:8003/mcp
+```
+
+The Complaint server needs the database. Start it and load the sample data once, before the server:
+
+```bash
+docker compose up -d --wait
+python -m mcp_servers.complaint.load_database
 ```
 
 The Campus Directory server runs over stdio, so the agents that use it start it themselves.
@@ -254,8 +267,9 @@ Open `http://localhost:5173`.
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | Optional. Uses another Gemini model, for example when the default is overloaded |
+| `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server |
 
-The database, email and login variables will be added to `.env.example` with the features that need them.
+The email and login variables will be added to `.env.example` with the features that need them.
 
 Never commit your `.env` file.
 
@@ -294,9 +308,19 @@ cd frontend
 npm run build
 ```
 
-The tests need no API key.
+The tests need no API key. The Complaint server tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
 
-Planned: an agent test set of 30 sample complaints with expected categories. The target is at least 25 of 30 classified correctly.
+### Live check of the Complaint Analysis agent
+
+```bash
+python -m playground.analysis_check
+```
+
+This sends the 30 labelled complaints in `data/evaluation/analysis_samples.json` to Gemini and needs an API key. The target is at least 25 of 30 categories correct.
+
+On 27 December 2026, `gemini-3.5-flash-lite` got 30 of 30 categories and 30 of 30 emergency flags right, collected over three partial runs because of the free API limits. The team has not reviewed the expected answers yet.
+
+The default `gemini-3.8-flash` allowed only 20 free requests per day, so the full check does not fit in one day on it. Set `GEMINI_MODEL`, or run the check in two parts.
 
 ## Roadmap
 

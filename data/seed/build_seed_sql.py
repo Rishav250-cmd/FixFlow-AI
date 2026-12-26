@@ -55,6 +55,7 @@ def convert_complaint(complaint):
 
 
 def check_rooms(complaints, hostels):
+    """Stop if a complaint has a room that does not exist."""
     by_id = {hostel["hostel_id"]: hostel for hostel in hostels}
     for complaint in complaints:
         if not is_valid_room(by_id[complaint["hostel_id"]], complaint["room_number"]):
@@ -69,9 +70,11 @@ def build_sql():
     check_rooms(complaints, hostels)
     department_ids = {row["name"]: row["department_id"] for row in departments}
 
-    # Every technician is also a user. They have no password, so they cannot log in yet.
-    users = [{"user_id": row["technician_id"], "role": "technician", "name": row["name"],
-              "email": row["technician_id"].lower() + "@example.test"} for row in technicians]
+    # Every technician is also a user. No seed user has a password, so nobody can log in yet.
+    users = read("users.json") + [
+        {"user_id": row["technician_id"], "role": "technician", "name": row["name"],
+         "email": row["technician_id"].lower() + "@example.test", "building_id": None, "room_number": None}
+        for row in technicians]
 
     return "\n".join([
         "begin;",

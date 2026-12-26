@@ -69,6 +69,19 @@ class TestSeedData(unittest.TestCase):
             for room in re.findall(r"\b(?:[GFS]\d{2,3}|\d{3,4})\b", row["description"]):
                 self.assertEqual(room, row["room_number"])
 
+    def test_users(self):
+        users = read("users.json")
+        self.assertEqual([user["user_id"] for user in users],
+                         [f"S{number:02d}" for number in range(1, 11)] + ["A01", "A02"])
+        for user in users:
+            with self.subTest(user=user["user_id"]):
+                self.assertTrue(user["email"].endswith("@example.test"))
+                if user["user_id"].startswith("S"):
+                    self.assertEqual(user["role"], "student")
+                    self.assertTrue(is_valid_room(self.hostels[user["building_id"]], user["room_number"]))
+                else:
+                    self.assertEqual(user["role"], "admin")
+
     def test_converter_rejects_a_wrong_room(self):
         build_seed_sql.build_sql()
         wrong = {**self.complaints[0], "room_number": "Z99"}
