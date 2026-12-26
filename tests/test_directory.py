@@ -19,11 +19,11 @@ class TestCampusDirectory(unittest.TestCase):
 
     def test_get_hostel_info(self):
         hostel = get_hostel_info("H01")
-        self.assertEqual(hostel["name"], "Hostel A")
+        self.assertEqual(hostel["name"], "Swami Vivekananda")
 
     def test_get_hostel_case_insensitive(self):
         hostel = get_hostel_info("h01")
-        self.assertEqual(hostel["name"], "Hostel A")
+        self.assertEqual(hostel["name"], "Swami Vivekananda")
 
     def test_unknown_hostel(self):
         result = get_hostel_info("H99")

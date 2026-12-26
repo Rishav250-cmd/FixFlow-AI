@@ -23,11 +23,11 @@
 <text x="1180" y="134" font-size="13" fill="#64748b" text-anchor="end">Average time to resolve</text>
 <rect x="44" y="176" width="1152" height="38" rx="6" fill="#ffffff" stroke="#1e293b"/>
 <text x="60" y="200" font-size="13" fill="#1e293b" font-weight="700" text-anchor="start">Recurring fault:</text>
-<text x="164" y="200" font-size="13" fill="#1e293b" text-anchor="start">Hostel B, Electrical: 6 complaints in 30 days</text>
+<text x="164" y="200" font-size="13" fill="#1e293b" text-anchor="start">Chandrashekhar Azad, Electrical: 6 complaints in 30 days</text>
 <text x="44" y="248" font-size="15" fill="#1e293b" font-weight="700" text-anchor="start">Waiting for you</text>
 <rect x="44" y="262" width="380" height="96" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
 <text x="60" y="288" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Sparks from a power socket</text>
-<text x="60" y="308" font-size="12" fill="#64748b" text-anchor="start">CF-1204 · Hostel E, 118</text>
+<text x="60" y="308" font-size="12" fill="#64748b" text-anchor="start">CF-1204 · M.M. Malaviya, G18</text>
 <rect x="60" y="322" width="75.6" height="20" rx="10" fill="#1e293b" stroke="#1e293b"/>
 <text x="97.8" y="336" font-size="11" fill="#ffffff" text-anchor="middle">Emergency</text>
 <rect x="141.6" y="322" width="107.60000000000001" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
@@ -35,7 +35,7 @@
 <text x="408" y="336" font-size="12" fill="#64748b" text-anchor="end">5 min</text>
 <rect x="44" y="370" width="380" height="96" rx="6" fill="#f1f5f9" stroke="#1e293b"/>
 <text x="60" y="396" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Ceiling fan is noisy and slow</text>
-<text x="60" y="416" font-size="12" fill="#64748b" text-anchor="start">CF-1201 · Hostel B, 214</text>
+<text x="60" y="416" font-size="12" fill="#64748b" text-anchor="start">CF-1201 · Chandrashekhar Azad, 214</text>
 <rect x="60" y="430" width="43.6" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
 <text x="81.8" y="444" font-size="11" fill="#1e293b" text-anchor="middle">High</text>
 <rect x="109.6" y="430" width="107.60000000000001" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
@@ -43,7 +43,7 @@
 <text x="408" y="444" font-size="12" fill="#64748b" text-anchor="end">20 min</text>
 <rect x="44" y="478" width="380" height="96" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
 <text x="60" y="504" font-size="14" fill="#1e293b" font-weight="700" text-anchor="start">Strange smell near stairs</text>
-<text x="60" y="524" font-size="12" fill="#64748b" text-anchor="start">CF-1203 · Hostel C</text>
+<text x="60" y="524" font-size="12" fill="#64748b" text-anchor="start">CF-1203 · S.V. Patel</text>
 <rect x="60" y="538" width="62.800000000000004" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
 <text x="91.4" y="552" font-size="11" fill="#1e293b" text-anchor="middle">Not set</text>
 <rect x="128.8" y="538" width="114.0" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
@@ -57,8 +57,8 @@
 <text x="518.6" y="324" font-size="11" fill="#ffffff" text-anchor="middle">High priority</text>
 <rect x="575.2" y="310" width="82.0" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
 <text x="616.2" y="324" font-size="11" fill="#1e293b" text-anchor="middle">Electrical</text>
-<rect x="663.2" y="310" width="101.2" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
-<text x="713.8000000000001" y="324" font-size="11" fill="#1e293b" text-anchor="middle">Hostel B, 214</text>
+<rect x="663.2" y="310" width="171.60000000000002" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+<text x="749.0" y="324" font-size="11" fill="#1e293b" text-anchor="middle">Chandrashekhar Azad, 214</text>
 <text x="468" y="362" font-size="12" fill="#64748b" text-anchor="start">Student wrote</text>
 <text x="468" y="382" font-size="13" fill="#1e293b" text-anchor="start">My hostel room fan is not working properly and makes a loud noise.</text>
 <rect x="1056" y="284" width="116" height="92" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/>

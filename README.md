@@ -69,7 +69,7 @@ FixFlow takes it from there.
 - **Human approval:** an admin approves every assignment before anyone is notified
 - **Live status tracking:** students see every step the agents take
 - **Automated follow-ups:** reminders and escalation when a deadline is missed
-- **Recurring-fault alerts:** for example, "Hostel B fans: 6 complaints in 30 days"
+- **Recurring-fault alerts:** for example, "Chandrashekhar Azad fans: 6 complaints in 30 days"
 - **Admin dashboard:** open complaints, approvals, resolution times and department performance
 - **Audit log:** every agent action is recorded
 
@@ -281,7 +281,7 @@ Never commit your `.env` file.
 - **Human approval:** assignments and notifications go out only after an admin approves
 - **Access control:** students see only their own complaints; staff see what their role needs
 - **Audit log:** every agent action and MCP tool call is recorded
-- **Synthetic data:** FixFlow is built and tested with sample records, not real student data
+- **Synthetic data:** FixFlow is built and tested with sample records, not real student data. Hostel names and room counts come from the MNNIT website; room number formats are a project assumption. See [data/seed/README.md](data/seed/README.md).
 
 ## Testing
 

@@ -136,7 +136,7 @@ Response `200`: the same `user` object.
 Response `200`, without pages:
 
 ```json
-{"items": [{"building_id": "H02", "name": "Hostel B", "kind": "hostel"}]}
+{"items": [{"building_id": "H02", "name": "Chandrashekhar Azad", "kind": "hostel"}]}
 ```
 
 ### `GET /health`
@@ -153,7 +153,7 @@ Role: student. Sent as `multipart/form-data`, because it carries photos.
 | --- | --- | --- |
 | `description` | Yes | 1 to 2000 characters |
 | `building_id` | Yes | An ID from `GET /buildings` |
-| `room_number` | No | Text, such as `214` |
+| `room_number` | No | Text, never a number. For a hostel it must be one of its rooms, such as `214`, `1214` or `G102`. The rules are in `data/seed/room_rules.py`. |
 | `window_start`, `window_end` | No, but send both or neither | In the future, whole minutes, at most 7 days apart. If left out, the API uses the next 7 days. |
 | `photos` | No | Up to 3 images, 5 MB each |
 
@@ -175,7 +175,7 @@ Response `200`:
   "items": [
     {"complaint_id": "CF-1201", "description": "Fan is noisy", "summary": "Ceiling fan is noisy and slow",
      "category": "Electrical", "priority": "high", "is_emergency": false,
-     "building_id": "H02", "building_name": "Hostel B", "room_number": "214",
+     "building_id": "H02", "building_name": "Chandrashekhar Azad", "room_number": "214",
      "status": "registered", "resolution": null, "workflow_stage": "awaiting_approval",
      "appointment": null, "due_at": null, "created_at": "2027-01-03T10:00:00+05:30"}
   ],
@@ -341,7 +341,7 @@ first, then higher priority, then the longest waiting.
   "items": [
     {"approval_id": "3fa8...", "kind": "approval", "complaint_id": "CF-1201",
      "description": "My hostel room fan is not working properly and makes a loud noise.",
-     "building_name": "Hostel B", "room_number": "214", "is_emergency": false, "priority": "high",
+     "building_name": "Chandrashekhar Azad", "room_number": "214", "is_emergency": false, "priority": "high",
      "waiting_since": "2027-01-03T10:00:20+05:30",
      "proposal": {
        "type": "approval", "complaint_id": "CF-1201",
@@ -488,7 +488,7 @@ period, except the three "right now" values.
     {"department_id": "D01", "name": "Electrical Maintenance", "open": 8, "resolved": 14, "average_resolution_hours": 36.0}
   ],
   "recurring": [
-    {"building_id": "H02", "building_name": "Hostel B", "category": "Electrical", "count": 6}
+    {"building_id": "H02", "building_name": "Chandrashekhar Azad", "category": "Electrical", "count": 6}
   ]
 }
 ```
