@@ -32,13 +32,20 @@ def readable_content(content: object) -> str:
     return str(content)
 
 
-async def main() -> None:
+def gemini_model() -> ChatGoogleGenerativeAI:
     # Read GOOGLE_API_KEY from the project-root .env file into this process environment.
     load_dotenv(PROJECT_ROOT / ".env")
     if not os.getenv("GOOGLE_API_KEY"):
         raise RuntimeError(
             "Set GOOGLE_API_KEY in the project-root .env file before running this example."
         )
+    # Set GEMINI_MODEL to switch models, for example when the default one is overloaded.
+    return ChatGoogleGenerativeAI(model=os.getenv("GEMINI_MODEL") or "gemini-3.8-flash")
+
+
+async def main(model=None) -> None:
+    # Tests pass in a scripted model, so they need no API key.
+    model = model or gemini_model()
 
     # The MCP adapter starts hello_server.py as a child process over stdio and discovers its tools.
     # sys.executable makes sure the server uses the same Python environment as this agent.
@@ -55,8 +62,7 @@ async def main() -> None:
 
     # The adapter turns each discovered MCP tool into a LangChain tool; the ReAct graph
     # gives those tools to Gemini and runs each requested tool call before asking Gemini again.
-    model = ChatGoogleGenerativeAI(model="gemini-3.8-flash")
-    agent = create_react_agent(model, tools,recursion_limit=5)
+    agent = create_react_agent(model, tools)
 
     print(f"User: {USER_MESSAGE}\n")
     final_answer = None
@@ -64,6 +70,8 @@ async def main() -> None:
     # Stream graph updates so tool requests and their results are visible as they happen.
     async for update in agent.astream(
         {"messages": [("user", USER_MESSAGE)]},
+        # Stop a model that keeps calling tools. Two tool calls in a row need more than 5 steps.
+        config={"recursion_limit": 10},
         stream_mode="updates",
     ):
         for node_update in update.values():
