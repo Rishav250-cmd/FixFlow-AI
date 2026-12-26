@@ -1,13 +1,12 @@
-
 [
-  {"hostel_id":"H01","name":"Hostel A","type":"boys","capacity":200,"occupied":180,"department":"Hostel Administration"},
-  {"hostel_id":"H02","name":"Hostel B","type":"boys","capacity":200,"occupied":175,"department":"Hostel Administration"},
-  {"hostel_id":"H03","name":"Hostel C","type":"boys","capacity":180,"occupied":160,"department":"Hostel Administration"},
-  {"hostel_id":"H04","name":"Hostel D","type":"boys","capacity":180,"occupied":150,"department":"Hostel Administration"},
-  {"hostel_id":"H05","name":"Hostel E","type":"girls","capacity":150,"occupied":135,"department":"Hostel Administration"},
-  {"hostel_id":"H06","name":"Hostel F","type":"girls","capacity":150,"occupied":140,"department":"Hostel Administration"},
-  {"hostel_id":"H07","name":"Hostel G","type":"girls","capacity":120,"occupied":110,"department":"Hostel Administration"},
-  {"hostel_id":"H08","name":"Hostel H","type":"boys","capacity":160,"occupied":145,"department":"Hostel Administration"},
-  {"hostel_id":"H09","name":"Hostel I","type":"boys","capacity":160,"occupied":130,"department":"Hostel Administration"},
-  {"hostel_id":"H10","name":"Hostel J","type":"girls","capacity":120,"occupied":105,"department":"Hostel Administration"}
+  {"hostel_id":"H01","name":"Swami Vivekananda","type":"boys","rooms":277,"floors":7,"room_style":"numeric","capacity":831,"occupied":748,"department":"Hostel Administration"},
+  {"hostel_id":"H02","name":"Chandrashekhar Azad","type":"boys","rooms":1054,"floors":14,"room_style":"numeric","capacity":1054,"occupied":949,"department":"Hostel Administration"},
+  {"hostel_id":"H03","name":"S.V. Patel","type":"boys","rooms":333,"floors":3,"room_style":"alphanumeric","capacity":666,"occupied":599,"department":"Hostel Administration"},
+  {"hostel_id":"H04","name":"B.G. Tilak","type":"boys","rooms":340,"floors":3,"room_style":"alphanumeric","capacity":411,"occupied":370,"department":"Hostel Administration"},
+  {"hostel_id":"H05","name":"M.M. Malaviya","type":"boys","rooms":283,"floors":3,"room_style":"alphanumeric","capacity":566,"occupied":509,"department":"Hostel Administration"},
+  {"hostel_id":"H06","name":"P.D. Tandon","type":"boys","rooms":285,"floors":3,"room_style":"alphanumeric","capacity":321,"occupied":289,"department":"Hostel Administration"},
+  {"hostel_id":"H07","name":"R.N. Tagore","type":"boys","rooms":122,"floors":3,"room_style":"alphanumeric","capacity":366,"occupied":329,"department":"Hostel Administration"},
+  {"hostel_id":"H08","name":"C.V. Raman","type":"boys","rooms":131,"floors":3,"room_style":"alphanumeric","capacity":353,"occupied":318,"department":"Hostel Administration"},
+  {"hostel_id":"H09","name":"Kamla Nehru","type":"girls","rooms":249,"floors":3,"room_style":"alphanumeric","capacity":504,"occupied":454,"department":"Hostel Administration"},
+  {"hostel_id":"H10","name":"Sarojini Naidu","type":"girls","rooms":35,"floors":3,"room_style":"alphanumeric","capacity":47,"occupied":42,"department":"Hostel Administration"}
 ]

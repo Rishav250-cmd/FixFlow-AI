@@ -7,6 +7,8 @@ Then run seed.sql once, after database.sql. The JSON files are not changed.
 import json
 from pathlib import Path
 
+from room_rules import is_valid_room
+
 
 SEED_DIR = Path(__file__).resolve().parent
 
@@ -32,7 +34,8 @@ def insert(table, rows):
 def convert_building(hostel, department_ids):
     return {
         "building_id": hostel["hostel_id"], "name": hostel["name"], "kind": "hostel",
-        "hostel_type": hostel["type"], "capacity": hostel["capacity"], "occupied": hostel["occupied"],
+        "hostel_type": hostel["type"], "rooms": hostel["rooms"], "floors": hostel["floors"],
+        "room_style": hostel["room_style"], "capacity": hostel["capacity"], "occupied": hostel["occupied"],
         "department_id": department_ids[hostel["department"]],
     }
 
@@ -51,9 +54,19 @@ def convert_complaint(complaint):
     }
 
 
+def check_rooms(complaints, hostels):
+    by_id = {hostel["hostel_id"]: hostel for hostel in hostels}
+    for complaint in complaints:
+        if not is_valid_room(by_id[complaint["hostel_id"]], complaint["room_number"]):
+            raise ValueError(f"{complaint['complaint_id']} has an invalid room: {complaint['room_number']!r}")
+
+
 def build_sql():
     departments = read("departments.json")
     technicians = read("technicians.json")
+    hostels = read("hostels.json")
+    complaints = read("complaints.json")
+    check_rooms(complaints, hostels)
     department_ids = {row["name"]: row["department_id"] for row in departments}
 
     # Every technician is also a user. They have no password, so they cannot log in yet.
@@ -63,11 +76,11 @@ def build_sql():
     return "\n".join([
         "begin;",
         insert("departments", departments),
-        insert("buildings", [convert_building(row, department_ids) for row in read("hostels.json")]),
+        insert("buildings", [convert_building(row, department_ids) for row in hostels]),
         insert("users", users),
         insert("technicians", [{key: value for key, value in row.items() if key != "name"}
                                for row in technicians]),
-        insert("complaints", [convert_complaint(row) for row in read("complaints.json")]),
+        insert("complaints", [convert_complaint(row) for row in complaints]),
         "commit;",
     ])
 

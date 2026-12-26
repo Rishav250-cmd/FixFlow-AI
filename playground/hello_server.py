@@ -17,14 +17,14 @@ def get_room_info(room_number: str) -> dict[str, str | int]:
     """Get basic campus room details for a room number.
 
     Use this when someone asks which building or floor a room is on, or how many
-    people occupy it. The demo returns fictional information for Hostel B.
+    people occupy it. The demo returns fictional information for Chandrashekhar Azad.
     """
     room_floors = {"101": 1, "204": 2, "305": 3}
     floor = room_floors.get(room_number, 1)
     occupant_count = 2 if room_number.endswith(("01", "05")) else 1
 
     return {
-        "building": "Hostel B",
+        "building": "Chandrashekhar Azad",
         "floor": floor,
         "occupant_count": occupant_count,
     }

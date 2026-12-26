@@ -28,6 +28,9 @@ create table buildings (
     name          text not null unique,
     kind          text not null default 'hostel' check (kind in ('hostel', 'academic', 'other')),
     hostel_type   text check (hostel_type in ('boys', 'girls')),
+    rooms         integer check (rooms > 0),     -- these three decide which room numbers exist,
+    floors        integer check (floors > 0),    -- see data/seed/room_rules.py
+    room_style    text check (room_style in ('numeric', 'alphanumeric')),
     capacity      integer check (capacity >= 0),
     occupied      integer check (occupied between 0 and capacity),
     department_id text references departments     -- who manages the building
@@ -66,7 +69,7 @@ create table complaints (
     complaint_id   text primary key default 'CF-' || nextval('complaint_number'),
     student_id     text references users,        -- empty for old seed rows
     building_id    text not null references buildings,
-    room_number    text,
+    room_number    text,                         -- always text, such as 214, 1214 or G102
     description    text not null check (length(description) between 1 and 2000),
     window_start   timestamptz,                  -- when a technician may come
     window_end     timestamptz,

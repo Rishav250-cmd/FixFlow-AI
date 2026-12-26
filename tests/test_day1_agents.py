@@ -42,7 +42,7 @@ class TestDay1Agents(unittest.IsolatedAsyncioTestCase):
             ("report_issue", {"room_number": "214", "description": "Loud fan"}),
         )
         self.assertIn("Tool result (get_room_info)", output)
-        self.assertIn("Hostel B", output)
+        self.assertIn("Chandrashekhar Azad", output)
         self.assertIn("CF-1001", output)
         self.assertIn("All done", output)
 
@@ -62,7 +62,7 @@ class TestDay1Agents(unittest.IsolatedAsyncioTestCase):
             ("get_hostel_info", {"hostel_id": "H02"}),
             ("get_department_info", {"department_id": "D01"}),
         )
-        self.assertIn("Hostel B", output)
+        self.assertIn("Chandrashekhar Azad", output)
         self.assertIn("Electrical Maintenance", output)
         self.assertIn("All done", output)
 

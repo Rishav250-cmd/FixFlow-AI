@@ -4,7 +4,11 @@ import random
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from room_rules import all_rooms
+
 random.seed(42)
+# Rooms use their own generator, so changing the room rules changes nothing else.
+room_random = random.Random(42)
 
 departments = {
     "Electrical": "D01",
@@ -56,7 +60,9 @@ technicians = {
     "D05": ["T13", "T14"]
 }
 
-hostels = [f"H{i:02d}" for i in range(1, 11)]
+with open(Path(__file__).parent / "hostels.json", encoding="utf-8") as file:
+    rooms_by_hostel = {hostel["hostel_id"]: all_rooms(hostel) for hostel in json.load(file)}
+hostels = list(rooms_by_hostel)
 
 complaints = []
 
@@ -73,10 +79,15 @@ for i in range(200):
         days=random.randint(0, 47)
     )
 
+    hostel_id = random.choice(hostels)
+    # Not used. This draw picked the room before room_rules.py existed. Keeping it leaves
+    # every other field in complaints.json as it was.
+    random.randint(101, 399)
+
     complaint = {
         "complaint_id": f"CF-{1001 + i}",
-        "hostel_id": random.choice(hostels),
-        "room_number": str(random.randint(101, 399)),
+        "hostel_id": hostel_id,
+        "room_number": room_random.choice(rooms_by_hostel[hostel_id]),
         "category": category,
         "department_id": department_id,
         "description": random.choice(complaint_types[category]),
