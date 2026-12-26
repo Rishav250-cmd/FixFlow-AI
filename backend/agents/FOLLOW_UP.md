@@ -66,5 +66,54 @@ update under `follow_up_result`. Bind the following dependencies when registerin
   commit was lost, the next attempt uses the same event ID. Notification MCP
   returns its existing delivery for that event, recipient and channel.
 
-The periodic scan belongs to Phase 6. It can pass candidate complaint IDs to
-this node, which checks each current record again before dispatch.
+## Background job
+
+`backend/jobs/follow_up.py` lists candidate IDs and calls the agent once per
+case. The source reopens the current case under a guard before the agent
+decides. Each scan opens a fresh Notification MCP session. A failed case is
+logged and the scan continues. The next scan retries outstanding work.
+
+### Try two scans on your laptop
+
+Start the Notification MCP server in one PowerShell terminal as shown above.
+In another terminal at the repository root, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.jobs.follow_up --demo --once
+.\.venv\Scripts\python.exe -m backend.jobs.follow_up --demo --once
+```
+
+On first use, the demo seeds an assigned complaint due in five minutes, an
+already overdue complaint, and a resolved one. The first scan records one
+reminder for `WORKER-TECH` and one escalation for `WORKER-ADMIN`. An immediate
+second scan reports two `no_action` results. After five minutes the first
+complaint is eligible for its own escalation. Its earlier reminder is retained.
+Subsequent launches keep the original deadlines and receipts.
+
+For continuous polling, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.jobs.follow_up --demo --interval-seconds 60
+```
+
+The first scan starts immediately. The worker waits the specified interval
+after each completed scan. Stop it with Ctrl+C. A one-shot scan exits with a
+nonzero status on infrastructure or delivery failure. A periodic worker logs
+scan failures and reconnects on the next pass.
+
+The synthetic case store is `data/local-follow-up/cases.sqlite3`. The inbox
+is in the separate Phase 3 database. For an isolated run, set
+`FIXFLOW_FOLLOW_UP_DB` on the worker and `FIXFLOW_NOTIFICATION_DB` on the server
+to fresh file paths. The demo uses SQLite transactions to serialize overlapping
+checks, including across processes. A successful delivery with a lost receipt
+can be retried using the same Phase 5 event ID.
+
+### Deployment handoff
+
+Run the job in a dedicated worker process, or schedule a one-shot invocation.
+Rishav's production adapter must provide async `candidate_ids()` and the
+guarded `open_case(id)` contract above, backed by durable complaint records and
+audit history. Pass that source to `run_periodically(source, interval_seconds)`
+or `scan_once(source)` and configure the worker's Notification MCP endpoint.
+The CLI currently requires `--demo` because the authoritative Complaint MCP
+adapter is pending. The demo store is for local verification.

@@ -20,5 +20,6 @@ node_modules/
 npm-debug.log*
 /data/local-scheduling/
 /data/local-notifications/
+/data/local-follow-up/
 yarn-debug.log*
 pnpm-debug.log*
