@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { findProblems, photoProblem, toFormData } from '../src/complaint.js'
 
 const now = new Date('2027-01-03T10:00:00+05:30')

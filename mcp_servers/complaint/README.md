@@ -62,8 +62,8 @@ Values that are not known yet are `null`.
 
 **Output:**
 
-- `similar_complaints`: at most 5 open complaints from the same building and category, most
-  similar first. Each has `complaint_id`, `status`, `description`, `room_number` and `similarity`
+- `similar_complaints`: at most 5 open complaints from the same building and category. Those from
+  the same room come first, then the others. Each group starts with the most similar. Each has `complaint_id`, `status`, `description`, `room_number` and `similarity`
   (1 means the same meaning). Linked duplicates are left out.
 - `recurring_count`: complaints in the same building and category in the last 30 days, including
   this one but not linked duplicates.

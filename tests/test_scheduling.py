@@ -108,6 +108,38 @@ class TestScheduling(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlaps"):
             self.hold("CF-2")
 
+    def test_completing_ends_the_booking(self):
+        hold = self.hold()
+        self.approve(hold)
+        completed = server.complete_appointment(hold["reservation_id"])
+        self.assertEqual(completed, {**{key: hold[key] for key in hold if key != "expires_at"}, "status": "completed"})
+        self.assertEqual(server.complete_appointment(hold["reservation_id"]), completed)
+        for change in (server.cancel_reservation, server.confirm_appointment):
+            with self.subTest(change=change.__name__), self.assertRaises(ValueError):
+                change(hold["reservation_id"])
+        self.assertEqual(server.complete_appointment(hold["reservation_id"]), completed)
+        # The time is free again, and a reopened complaint can get a new booking.
+        self.assertEqual(server.get_active_reservation("CF-1"), {"status": "none"})
+        self.assertNotEqual(self.hold()["reservation_id"], hold["reservation_id"])
+
+    def test_only_a_confirmed_booking_can_be_completed(self):
+        hold = self.hold()
+        with self.assertRaisesRegex(ValueError, "Only a confirmed"):
+            server.complete_appointment(hold["reservation_id"])
+        self.assertEqual(server.get_active_reservation("CF-1"), hold)
+        server.cancel_reservation(hold["reservation_id"])
+        with self.assertRaisesRegex(ValueError, "Only a confirmed"):
+            server.complete_appointment(hold["reservation_id"])
+        with self.assertRaisesRegex(ValueError, "Unknown reservation"):
+            server.complete_appointment("nope")
+
+    def test_active_reservation(self):
+        self.assertEqual(server.get_active_reservation("CF-1"), {"status": "none"})
+        hold = self.hold()
+        self.assertEqual(server.get_active_reservation(" cf-1 "), hold)
+        self.clock.time.return_value += 900
+        self.assertEqual(server.get_active_reservation("CF-1"), {"status": "none"})
+
     def test_concurrent_requests_only_one_gets_the_slot(self):
         ready = Barrier(2)
 

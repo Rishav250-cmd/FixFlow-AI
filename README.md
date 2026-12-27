@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-The API server, the full agent graph and login are not built yet. These steps run what exists today: the MCP servers, the database, the demo agents, the tests and the frontend shell.
+Login, most API endpoints and the second half of the agent graph are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the student pages.
 
 ### Prerequisites
 
@@ -250,7 +250,17 @@ python -m mcp_servers.complaint.load_database
 
 The Campus Directory server runs over stdio, so the agents that use it start it themselves. See [mcp_servers/directory/README.md](mcp_servers/directory/README.md).
 
-### 5. Start the frontend
+### 5. Start the API
+
+The API needs the database, the Complaint server and the Notification server. There is no login yet, so set the temporary development user for this one command:
+
+```bash
+FIXFLOW_DEV_USER=S01 python -m backend.api.main     # http://127.0.0.1:8080/api/v1
+```
+
+See [backend/api/README.md](backend/api/README.md) for examples and limits.
+
+### 6. Start the frontend
 
 ```bash
 cd frontend
@@ -258,13 +268,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The student complaint form works in demo mode: it uses made-up answers from `src/mockApi.js` and sends nothing. Once the API exists, set its address in `frontend/.env.local`:
+Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Without an API address, the pages run in demo mode: they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
 
 ```
 VITE_API_URL=http://localhost:8080/api/v1
 ```
 
-The API must then allow requests from `http://localhost:5173` (CORS).
+Open the frontend at `http://localhost:5173`, not `127.0.0.1`, because the API allows only that address (CORS).
 
 ## Environment variables
 
@@ -273,7 +283,9 @@ The API must then allow requests from `http://localhost:5173` (CORS).
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | The Gemini model for the agents, `gemini-3.5-flash-lite` in `.env.example`. If it is empty, the code uses `gemini-3.8-flash`. |
-| `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server |
+| `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server and the API |
+| `FIXFLOW_DEV_USER` | Temporary, for local development only. The user the API treats as logged in, such as `S01`. Off by default. |
+| `FIXFLOW_PHOTO_DIR` | Optional. Where the API stores photos. The default is `data/uploads/`, which Git ignores. |
 | `VITE_API_URL` | Optional, in `frontend/.env.local`. The API's address. Without it, the frontend uses mock data. |
 
 The email and login variables will be added to `.env.example` with the features that need them.
@@ -316,7 +328,7 @@ npm test
 npm run build
 ```
 
-The tests need no API key. The Complaint server tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
+The tests need no API key. The Complaint server and API tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
 
 ### Live check of the Complaint Analysis agent
 

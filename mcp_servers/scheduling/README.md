@@ -25,7 +25,8 @@ Maintenance can use port 8000 at the same time.
 | `get_available_slots` | List a technician's free slots in the student's window | `technician_id` (text), `window_start`, `window_end` (time), `duration_minutes` (whole number, 1 to 480) | A list of `{"start", "end"}`. Empty if the technician is busy or nothing is free. |
 | `reserve_appointment_slot` | Hold one slot for up to 15 minutes | `complaint_id`, `technician_id` (text), `start`, `end` (time) | A reservation with status `held` |
 | `confirm_appointment` | Confirm a live hold that an admin has approved | `reservation_id` (text) | A reservation with status `confirmed` |
-| `cancel_reservation` | Release a hold. Confirmed bookings cannot be cancelled. | `reservation_id` (text) | A reservation with status `cancelled` |
+| `cancel_reservation` | Release a hold. Confirmed and completed bookings cannot be cancelled. | `reservation_id` (text) | A reservation with status `cancelled` |
+| `complete_appointment` | Close a confirmed booking when the job is done. Repeating it is harmless. | `reservation_id` (text) | A reservation with status `completed` |
 
 A **time** is ISO 8601 text in whole minutes with an offset, such as
 `2027-01-04T14:00+05:30`. Invalid input or a broken rule raises a tool error.
@@ -37,13 +38,12 @@ A **reservation** has these fields:
 | `reservation_id` | text | UUID |
 | `complaint_id` | text | Such as `CF-1001` |
 | `technician_id` | text | Such as `T01` |
-| `status` | text | `held`, `confirmed` or `cancelled` |
+| `status` | text | `held`, `confirmed`, `cancelled` or `completed` |
 | `start`, `end` | time | Campus time, `+05:30` |
 | `expires_at` | time | Only present while the status is `held` |
 
-**Proposed, not built, to be confirmed by Krishna:** `complete_appointment(reservation_id)`
-marks a confirmed booking as `completed` when the job is done and returns the reservation.
-Without it, a reopened complaint finds its old booking and never gets a new one.
+A `completed` booking is no longer active: `get_active_reservation` returns `{"status": "none"}`,
+so a reopened complaint can get a new booking, and any time left in the slot is free again.
 
 ## Try a reservation
 
@@ -63,6 +63,9 @@ Use whole-minute ISO timestamps with an explicit UTC offset for each tool.
    expect a tool error requesting matching admin approval.
 5. Call `cancel_reservation` with the same ID. Search again to see the slot
    reappear. An abandoned hold also releases the slot automatically at expiry.
+
+`complete_appointment` needs a confirmed booking, so in the standalone server it also returns a
+tool error. The tests confirm a booking with a made-up approval first.
 
 ## Demo calendar and integration
 

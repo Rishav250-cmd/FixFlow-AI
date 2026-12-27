@@ -12,44 +12,25 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
-from uuid import uuid4
 
 import psycopg
 from mcp.server.fastmcp.exceptions import ToolError as ServerToolError
 
 from backend.agents import complaint_client
 from backend.agents.follow_up import check_follow_up
+from backend.agents.investigation import investigate
 from backend.agents.scheduling import ToolError
 from mcp_servers.complaint import load_database, server
 from mcp_servers.complaint.store import ServiceUnavailable
+from tests.database import fake_embed, needs_database, temporary_database
+from tests.test_analysis_agent import scripted
 
 
-ADMIN_URL = os.getenv("TEST_DATABASE_URL")
-
-
-def fake_embed(text):
-    """Texts about the same thing point the same way."""
-    words = ["fan", "tap", "socket", "light"]
-    return [1.0 if word in text.lower() else 0.1 for word in words] + [0.0] * 764
-
-
-@unittest.skipUnless(ADMIN_URL, "Set TEST_DATABASE_URL to test the Complaint server")
+@needs_database
 class TestComplaintServer(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
-        name = f"fixflow_test_{uuid4().hex}"
-        with psycopg.connect(ADMIN_URL, autocommit=True) as db:
-            db.execute(f"CREATE DATABASE {name}")
-
-        def drop():
-            with psycopg.connect(ADMIN_URL, autocommit=True) as db:
-                db.execute(f"DROP DATABASE {name} WITH (FORCE)")
-
-        cls.addClassCleanup(drop)
-        cls.url = psycopg.conninfo.make_conninfo(ADMIN_URL, dbname=name)
-        load_database.prepare(cls.url, fake_embed)
-        cls.enterClassContext(patch.dict(os.environ, {"DATABASE_URL": cls.url}))
-        cls.enterClassContext(patch.object(server, "embed", fake_embed))
+        cls.url = temporary_database(cls)
 
     def sql(self, query, *values):
         with psycopg.connect(self.url) as db:
@@ -172,6 +153,43 @@ class TestComplaintServer(unittest.IsolatedAsyncioTestCase):
             server.find_similar_complaints(self.new())
         ids = [self.analysed(building="H08", category="Other") for _ in range(7)]
         self.assertEqual(len(server.find_similar_complaints(ids[0])["similar_complaints"]), 5)
+
+    def test_same_room_comes_before_more_similar_complaints(self):
+        place = {"category": "Civil", "building": "H08"}
+        self.sql("DELETE FROM complaints WHERE building_id = 'H08' AND category = 'Civil'")
+        others = [self.analysed("The fan is noisy", room=room, **place) for room in ("G02", "G03", "G04", "G05", "G06")]
+        no_room = self.analysed("The fan is noisy", room="", **place)
+        same_room = [self.analysed(summary, room="G01", **place) for summary in ("The tap leaks", "The fan and light")]
+        new = self.analysed("The fan is noisy", room="G01", **place)
+
+        found = server.find_similar_complaints(new)["similar_complaints"]
+        # By similarity alone, the two from the same room would be in places 7 and 8.
+        self.assertEqual([row["complaint_id"] for row in found], same_room[::-1] + others[:3])
+        self.assertLess(found[0]["similarity"], found[2]["similarity"])
+        # Without a room there is no same room, so only the similarity counts.
+        found = server.find_similar_complaints(no_room)["similar_complaints"]
+        self.assertEqual([row["complaint_id"] for row in found], others)
+
+    async def test_the_investigation_agent_uses_the_real_search(self):
+        async def call(name, **arguments):
+            return getattr(server, name)(**arguments)
+
+        async def run(complaint_id, *answers):
+            model = scripted(*answers)
+            state = {"complaint_id": complaint_id, "description": "Fan is noisy",
+                     "analysis": {"category": "Other", "summary": "The fan is noisy"}}
+            return await investigate(state, model=model, call=call), model
+
+        original = self.analysed(building="H01", room="101")
+        elsewhere, model = await run(self.analysed(building="H05", room="G01"))
+        self.assertEqual((elsewhere["similar_complaints"], elsewhere["duplicate_of"]), ([], None))
+        self.assertEqual(model.requests, [])
+
+        copy = self.analysed(building="H01", room="101")
+        result, _ = await run(copy, {"reason": "Same fan", "duplicate_of": original})
+        self.assertEqual((result["duplicate_of"], result["recurring_count"]), (original, 2))
+        # The answer is one that the link_duplicate tool accepts.
+        server.link_duplicate(copy, result["duplicate_of"])
 
     def test_link_duplicate_rules(self):
         first, second, third = (self.analysed() for _ in range(3))

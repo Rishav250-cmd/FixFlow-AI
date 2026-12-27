@@ -1,8 +1,9 @@
 # API contract
 
-This is the agreement between the React frontend and the FastAPI backend. It is a design
-only. No route code exists yet. Field names match [graph-design.md](graph-design.md) and
-[database.sql](database.sql).
+This is the agreement between the React frontend and the FastAPI backend. Built so far:
+`GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints` and
+`GET /complaints/{complaint_id}`, see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
+[graph-design.md](graph-design.md) and [database.sql](database.sql).
 
 ## 1. Basics
 
@@ -68,8 +69,8 @@ Every error has the same shape. FastAPI's own validation errors must be converte
 | 409 | `wrong_state` | Not possible right now, such as resolving a job that has not started |
 | 409 | `already_decided` | Another click or another admin answered first |
 | 409 | `busy_try_again` | The follow-up worker is checking this complaint. Retry in a few seconds. |
-| 413 | `photo_too_large` | A photo is over 5 MB |
-| 415 | `photo_type` | Not a JPEG, PNG or WebP image |
+| 413 | `photo_too_large` | A photo is over 5 MB or 50 million pixels |
+| 415 | `photo_type` | Not a JPEG, PNG or WebP image, or damaged |
 | 422 | `invalid_input` | A field is missing or not valid |
 | 500 | `server_error` | Unexpected error. Details go to the server log only. |
 | 503 | `service_down` | An MCP server or the photo storage cannot be reached |
@@ -155,7 +156,7 @@ Role: student. Sent as `multipart/form-data`, because it carries photos.
 | `building_id` | Yes | An ID from `GET /buildings` |
 | `room_number` | No | Text, never a number. For a hostel it must be one of its rooms, such as `214`, `1214` or `G102`. The rules are in `data/seed/room_rules.py`. |
 | `window_start`, `window_end` | No, but send both or neither | In the future, whole minutes, at most 7 days apart. If left out, the API uses the next 7 days. |
-| `photos` | No | Up to 3 images, 5 MB each |
+| `photos` | No | Up to 3 images, 5 MB each. Location and other hidden data are removed. |
 
 Response `201`: the complaint, as in `GET /complaints/{complaint_id}`, with status
 `registered` and stage `analysing`. The API saves the complaint first and starts the graph
@@ -208,7 +209,9 @@ Response `200`: all the list fields, plus:
 
 - `appointment` stays `null` until an admin has approved it. The list returns it in the same
   form, so technicians can see their job times.
-- `photos[].url` is a private link that works for a few minutes.
+- `photos[].url` is a private link that works for 5 minutes. It needs no login, because an
+  `<img>` tag cannot send one, so use it exactly as it is. An expired link returns `404`;
+  load the complaint again to get a new one.
 - `duplicate_of` is `{"complaint_id": "CF-1190", "status": "assigned"}` for a linked
   complaint. It contains nothing else, because the original may belong to another student.
 - `admin` is filled in only for admins: `{"student_id": "S01", "severity": "high",

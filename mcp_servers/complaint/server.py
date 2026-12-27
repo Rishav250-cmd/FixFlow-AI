@@ -136,7 +136,7 @@ def save_analysis(complaint_id: str, category: Category, severity: Level, summar
 
 @mcp.tool()
 def find_similar_complaints(complaint_id: str) -> dict:
-    """Find the 5 most similar open complaints in the same building and category."""
+    """Find 5 similar open complaints in the same building and category, those from the same room first."""
     with database() as db:
         new = find_complaint(db, clean_id(complaint_id))
         if new["category"] is None:
@@ -148,7 +148,8 @@ def find_similar_complaints(complaint_id: str) -> dict:
             JOIN complaints old ON old.building_id = new.building_id AND old.category = new.category
                                AND old.complaint_id <> new.complaint_id
             WHERE new.complaint_id = %s AND old.status <> 'resolved' AND old.duplicate_of IS NULL
-            ORDER BY old.embedding <=> new.embedding, old.complaint_id
+            ORDER BY coalesce(old.room_number = new.room_number, false) DESC,
+                     old.embedding <=> new.embedding, old.complaint_id
             LIMIT 5
         """, (new["complaint_id"],)).fetchall()
         # Counts this complaint too. Linked duplicates are the same problem, so they are left out.
