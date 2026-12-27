@@ -272,7 +272,7 @@ The API must then allow requests from `http://localhost:5173` (CORS).
 | --- | --- |
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | Gemini API key |
-| `GEMINI_MODEL` | Optional. Uses another Gemini model, for example when the default is overloaded |
+| `GEMINI_MODEL` | The Gemini model for the agents, `gemini-3.5-flash-lite` in `.env.example`. If it is empty, the code uses `gemini-3.8-flash`. |
 | `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server |
 | `VITE_API_URL` | Optional, in `frontend/.env.local`. The API's address. Without it, the frontend uses mock data. |
 
@@ -326,9 +326,9 @@ python -m playground.analysis_check
 
 This sends the 30 labelled complaints in `data/evaluation/analysis_samples.json` to Gemini and needs an API key. The target is at least 25 of 30 categories correct.
 
-On 27 December 2026, `gemini-3.5-flash-lite` got 30 of 30 categories and 30 of 30 emergency flags right, collected over three partial runs because of the free API limits. The team has not reviewed the expected answers yet.
+On 27 December 2026, `gemini-3.5-flash-lite` got 30 of 30 categories and 30 of 30 emergency flags right in one run. The team has not reviewed the expected answers yet.
 
-The default `gemini-3.8-flash` allowed only 20 free requests per day, so the full check does not fit in one day on it. Set `GEMINI_MODEL`, or run the check in two parts.
+If `GEMINI_MODEL` is empty, the code uses `gemini-3.8-flash`. It allowed only 20 free requests per day, so the full check does not fit in one day on it.
 
 ## Roadmap
 
