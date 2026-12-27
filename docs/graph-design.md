@@ -1,9 +1,16 @@
 # Graph design
 
 This is the design for the LangGraph orchestrator: the shared state, the nodes, the
-branches, the approval pause and the MCP tools each agent needs. Built so far:
-`analyse`, `investigate` and `link_duplicate`, in `backend/orchestrator/graph.py`. The run
-is not saved between steps yet, and `admin_review` does not pause yet. The rest is a design.
+branches, the approval pause and the MCP tools each agent needs. It is built in
+`backend/orchestrator/graph.py`, and [graph-diagram.md](graph-diagram.md) is drawn from that code.
+
+| Part | State |
+| --- | --- |
+| `analyse`, `investigate`, `route`, `schedule`, `link_duplicate` | Work |
+| `approval`, `admin_review` | Pause and continue in the tests. The API has no endpoint to answer them yet. |
+| `confirm`, `follow_up`, `close` | **Placeholders.** They stop the run with an error, so nothing is ever shown as booked or closed. |
+| Saved runs | In memory only (`InMemorySaver`). A restart of the API loses paused runs. |
+| Knowledge Base, emergency fast-path | Not built |
 
 It builds on [backend-integration.md](backend-integration.md) and keeps the field names
 already used by the Scheduling and Follow-up agents. The matching endpoints are in
@@ -54,7 +61,7 @@ flowchart TD
     investigate -->|invalid twice| admin_review
 
     route -->|valid| schedule[schedule]
-    route -->|invalid twice| admin_review
+    route -->|invalid twice or unsure| admin_review
 
     schedule -->|slot held| approval{{approval<br/>PAUSE}}
     schedule -->|no slot or old hold| admin_review{{admin_review<br/>PAUSE}}
@@ -182,6 +189,9 @@ arrows and a counter for no benefit.
 `analyse` also goes to `admin_review` when `confidence` is below 0.6. That number is a
 starting guess. Tune it with the 30 sample complaints. The unsure answer stays in the state as a
 suggestion for the admin and is not saved to the complaint.
+
+`route` goes to `admin_review` when the LLM answers that no department clearly fits. Nothing is
+saved then.
 
 ### After admin review
 
@@ -338,6 +348,10 @@ The worker must only list complaints that have a deadline and are not linked dup
 admin. For now the approval queue shows how long each complaint has waited.
 
 ## 9. MCP tools for each agent
+
+All agents call tools through `call_tool` in `backend/agents/mcp_client.py`, the one place that
+knows the servers. A server that is down or not built is skipped when the tools are loaded. Only
+a step that needs one of its tools fails, with a `ConnectionError` that LangGraph retries.
 
 **In repo** means the tool exists today. **Proposed** means it is not built, and its owner
 must confirm the name and fields. Krishna's current tool lists are in the repo, so only

@@ -4,9 +4,7 @@ Set TEST_DATABASE_URL to run these tests. They create their own database on that
 delete only that one. Embeddings are faked, so no API key is needed.
 """
 
-import asyncio
 import os
-import socket
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -16,7 +14,7 @@ from unittest.mock import patch
 import psycopg
 from mcp.server.fastmcp.exceptions import ToolError as ServerToolError
 
-from backend.agents import complaint_client
+from backend.agents import mcp_client
 from backend.agents.follow_up import check_follow_up
 from backend.agents.investigation import investigate
 from backend.agents.scheduling import ToolError
@@ -24,6 +22,7 @@ from mcp_servers.complaint import load_database, server
 from mcp_servers.complaint.store import ServiceUnavailable
 from tests.database import fake_embed, needs_database, temporary_database
 from tests.test_analysis_agent import scripted
+from tests.test_mcp_client import NO_SERVERS, running
 
 
 @needs_database
@@ -430,21 +429,12 @@ class TestComplaintServer(unittest.IsolatedAsyncioTestCase):
                 server.get_complaint("CF-1001")
 
     async def test_client_over_http(self):
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        call = complaint_client.call_complaint_tool
-        with patch.object(server.mcp.settings, "port", port), \
-                patch.dict(os.environ, {"FIXFLOW_COMPLAINT_URL": f"http://127.0.0.1:{port}/mcp"}):
+        call = mcp_client.call_tool
+        with patch.dict(os.environ, NO_SERVERS), patch.dict(mcp_client.loaded, clear=True):
             with self.assertRaises(ConnectionError):
                 await call("get_complaint", complaint_id="CF-1001")
-            task = asyncio.create_task(server.mcp.run_streamable_http_async())
-            try:
-                for _ in range(100):
-                    await asyncio.sleep(0.05)
-                    with socket.socket() as probe:
-                        if probe.connect_ex(("127.0.0.1", port)) == 0:
-                            break
+            async with running(server.mcp) as url:
+                os.environ["FIXFLOW_COMPLAINT_URL"] = url
                 self.assertEqual((await call("get_complaint", complaint_id="CF-1001"))["status"], "registered")
                 with self.assertRaisesRegex(ToolError, "No complaint"):
                     await call("get_complaint", complaint_id="CF-9")
@@ -452,6 +442,3 @@ class TestComplaintServer(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaisesRegex(ConnectionError, "embedding"):
                         await call("save_analysis", complaint_id=self.new(), category="Other",
                                    severity="low", summary="Fan", is_emergency=False)
-            finally:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)

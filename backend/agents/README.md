@@ -39,9 +39,9 @@ It expires after at most 15 minutes, or you can release it with Scheduling's
 
 ## Handoff to the main graph
 
-The async node is `scheduling_node(state)` in `scheduling_client.py`.
-It waits for each MCP response using `await`. Register it after Routing, or
-call `propose_schedule(request, call)` with the team's own connected MCP client.
+The async node is `scheduling_node(state)` in `scheduling_client.py`. The main graph runs it
+after Routing. The MCP calls go through the shared client in `mcp_client.py`. You can also
+call `propose_schedule(request, call)` with another client.
 That callable takes a tool name and keyword arguments, returns the decoded tool
 data and raises `ToolError` for MCP tool errors. Transport errors propagate so
 the graph can retry or alert an admin.

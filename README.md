@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-Login, most API endpoints and the second half of the agent graph are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the student pages.
+Login, most API endpoints and the last steps of the agent graph (admin approval, booking and follow-up) are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the student pages.
 
 ### Prerequisites
 
@@ -252,7 +252,7 @@ The Campus Directory server runs over stdio, so the agents that use it start it 
 
 ### 5. Start the API
 
-The API needs the database, the Complaint server and the Notification server. There is no login yet, so set the temporary development user for this one command:
+The API needs the database and all four MCP servers. There is no login yet, so set the temporary development user for this one command:
 
 ```bash
 FIXFLOW_DEV_USER=S01 python -m backend.api.main     # http://127.0.0.1:8080/api/v1

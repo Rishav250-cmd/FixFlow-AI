@@ -1,6 +1,6 @@
 """Test the complaint endpoints with a real PostgreSQL, the real tools and the real graph.
 
-Only the network, the LLM and the embeddings are faked. Set TEST_DATABASE_URL to run them.
+Only the network, the LLM, the embeddings and the servers other than Complaint are faked. Set TEST_DATABASE_URL to run them.
 """
 
 import io
@@ -10,8 +10,9 @@ import os
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -26,6 +27,7 @@ from backend.orchestrator.graph import build_graph
 from mcp_servers.complaint import server
 from tests.database import needs_database, temporary_database
 from tests.test_analysis_agent import scripted
+from tests.test_graph import FAN, ROUTE, Campus
 from tests.test_investigation_agent import answer
 
 
@@ -34,8 +36,6 @@ LIST_FIELDS = {"complaint_id", "description", "summary", "category", "priority",
                "created_at"}
 DETAIL_FIELDS = LIST_FIELDS | {"student_window", "department", "photos", "duplicate_of", "resolution_note",
                                "resolved_at", "rating", "feedback", "cycle_id", "admin"}
-FAN = {"category": "Electrical", "severity": "medium", "summary": "The ceiling fan is noisy.",
-       "is_emergency": False, "confidence": 0.9}
 FORM = {"description": "Fan is noisy", "building_id": "H02", "room_number": "214"}
 CORNERS = {(10, 10): (255, 0, 0), (50, 10): (0, 255, 0), (10, 30): (0, 0, 255), (50, 30): (255, 255, 255)}
 # How a camera would store an upright picture for each value of the orientation note.
@@ -92,7 +92,7 @@ class TestComplaintApi(unittest.TestCase):
         cls.url = temporary_database(cls)
         cls.photo_dir = cls.enterClassContext(tempfile.TemporaryDirectory())
         cls.enterClassContext(patch.dict(os.environ, {"FIXFLOW_PHOTO_DIR": cls.photo_dir}))
-        cls.enterClassContext(patch.object(complaints, "call_complaint_tool", call_tool))
+        cls.enterClassContext(patch.object(complaints, "call_tool", call_tool))
 
     def setUp(self):
         logging.disable(logging.CRITICAL)
@@ -102,7 +102,7 @@ class TestComplaintApi(unittest.TestCase):
                        "WHERE status <> 'resolved'")
         self.client = TestClient(app, base_url="http://127.0.0.1:8080", client=("127.0.0.1", 50000))
         self.log_in("S01")
-        self.notify = AsyncMock()
+        self.campus = Campus()  # stands in for the other servers
         self.answers()
 
     def log_in(self, user_id):
@@ -112,10 +112,14 @@ class TestComplaintApi(unittest.TestCase):
         """Prepare what the LLM says. Without an answer the graph fails."""
         self.model = scripted(*answers)
 
-        def graph(load_photo):
-            return build_graph(model=self.model, call=call_tool, notify=self.notify, load_photo=load_photo)
+        self.enterContext(patch.object(runs, "build_graph", self.graph))
 
-        self.enterContext(patch.object(runs, "build_graph", graph))
+    def graph(self, call=None, **options):
+        return build_graph(model=self.model, call=call or self.any_tool, **options)
+
+    async def any_tool(self, name, **arguments):
+        is_real = name in {tool.name for tool in await server.mcp.list_tools()}
+        return await (call_tool if is_real else self.campus)(name, **arguments)
 
     def sql(self, query, *values):
         with psycopg.connect(self.url) as db:
@@ -349,7 +353,7 @@ class TestComplaintApi(unittest.TestCase):
 
     def test_an_outage_saves_nothing(self):
         before, files = self.count(), set(Path(self.photo_dir).iterdir())
-        with patch.object(complaints, "call_complaint_tool", side_effect=ConnectionError("down")):
+        with patch.object(complaints, "call_tool", side_effect=ConnectionError("down")):
             self.assert_error(self.post(files=[JPEG]), 503, "service_down")
         with patch.dict(os.environ, {"FIXFLOW_PHOTO_DIR": "/dev/null/photos"}):
             self.assert_error(self.post(files=[JPEG]), 503, "service_down")
@@ -361,8 +365,8 @@ class TestComplaintApi(unittest.TestCase):
     # What the graph does with a new complaint
 
     def test_a_duplicate_is_linked_and_the_student_is_told(self):
-        first = self.new(FAN)["complaint_id"]
-        self.assertEqual(self.detail(first)["workflow_stage"], "routing")
+        first = self.new(FAN, ROUTE)["complaint_id"]
+        self.campus.calls.clear()
         self.log_in("S02")
         second = self.new(FAN, answer(first), description="Pankha awaaz karta hai")
         self.assertIsNone(second["duplicate_of"])  # the answer is sent before the agents start
@@ -370,32 +374,52 @@ class TestComplaintApi(unittest.TestCase):
         self.assertEqual(saved["duplicate_of"], {"complaint_id": first, "status": "registered"})
         self.assertEqual((saved["workflow_stage"], saved["status"]), ("done", "registered"))
         self.assertEqual((saved["category"], saved["summary"]), ("Electrical", "The ceiling fan is noisy."))
-        self.notify.assert_awaited_once_with(
-            event_id=f"duplicate-{second['complaint_id']}-1", complaint_id=second["complaint_id"],
-            recipient_id="S02", kind="status_update")
+        self.assertEqual(self.campus.calls, [("create_in_app_notification", {
+            "event_id": f"duplicate-{second['complaint_id']}-1", "complaint_id": second["complaint_id"],
+            "recipient_id": "S02", "kind": "status_update"})])
         self.assert_error(self.get(f"/complaints/{first}"), 404, "not_found")  # still S01's complaint
         self.log_in("A01")
         self.assertEqual(self.detail(first)["admin"], {"student_id": "S01", "severity": "medium", "remind_at": None,
                                                        "linked_complaints": [second["complaint_id"]]})
 
+    def test_a_new_problem_waits_for_approval(self):
+        complaint_id = self.new(FAN, ROUTE)["complaint_id"]
+        saved = self.detail(complaint_id)
+        self.assertEqual((saved["workflow_stage"], saved["status"]), ("awaiting_approval", "registered"))
+        self.assertEqual((saved["department"]["department_id"], saved["priority"]), ("D01", "medium"))
+        self.assertIsNone(saved["appointment"])  # a hold is not an appointment
+        self.assertEqual(self.campus.names().count("reserve_appointment_slot"), 1)
+        self.assertNotIn("confirm_appointment", self.campus.names())
+
+    def test_the_stage_follows_the_graph(self):
+        stages, save_stage = [], runs.save_stage
+
+        def remember(state, stage):
+            stages.append(stage)
+            save_stage(state, stage)
+
+        with patch.object(runs, "save_stage", remember):
+            self.new(FAN, ROUTE)
+        self.assertEqual(stages, ["analysing", "investigating", "routing", "scheduling", "awaiting_approval"])
+
     def test_unclear_answers_go_to_an_admin(self):
         self.assertEqual(self.detail(self.new("?", "?")["complaint_id"])["workflow_stage"], "needs_admin_review")
 
     def test_an_original_that_was_just_finished_goes_to_an_admin(self):
-        first = self.new(FAN)["complaint_id"]
+        first = self.new(FAN, ROUTE)["complaint_id"]
+        self.campus.calls.clear()
 
         async def finish_first(name, **arguments):
             if name == "link_duplicate":
                 self.sql("UPDATE complaints SET status = 'resolved', resolution = 'repaired', resolved_at = now() "
                          "WHERE complaint_id = %s", first)
-            return await call_tool(name, **arguments)
+            return await self.any_tool(name, **arguments)
 
         self.model = scripted(FAN, answer(first))
-        graph = build_graph(model=self.model, call=finish_first, notify=self.notify)
-        with patch.object(runs, "build_graph", lambda load_photo: graph):
+        with patch.object(runs, "build_graph", partial(self.graph, finish_first)):
             saved = self.detail(self.post().json()["complaint_id"])
         self.assertEqual((saved["workflow_stage"], saved["duplicate_of"]), ("needs_admin_review", None))
-        self.notify.assert_not_awaited()
+        self.assertEqual(self.campus.calls, [])  # no notice
 
     def test_a_failed_run_is_visible(self):
         complaint_id = self.new(RuntimeError("no LLM"))["complaint_id"]
@@ -403,9 +427,12 @@ class TestComplaintApi(unittest.TestCase):
 
     def test_interrupted_runs_are_marked_at_start(self):
         complaint_id = self.new()["complaint_id"]
-        self.sql("UPDATE complaints SET workflow_stage = 'investigating' WHERE complaint_id = %s", complaint_id)
-        with self.client:
-            self.assertEqual(self.detail(complaint_id)["workflow_stage"], "failed")
+        for stage, expected in (("investigating", "failed"), ("scheduling", "failed"), ("awaiting_approval", "failed"),
+                                ("needs_admin_review", "failed"), ("done", "done")):
+            with self.subTest(stage=stage):
+                self.sql("UPDATE complaints SET workflow_stage = %s WHERE complaint_id = %s", stage, complaint_id)
+                with self.client:
+                    self.assertEqual(self.detail(complaint_id)["workflow_stage"], expected)
 
     # Reading
 
@@ -435,7 +462,10 @@ class TestComplaintApi(unittest.TestCase):
         self.assert_error(self.get("/complaints/%00"), 404, "not_found")
 
     def test_list_shape_filters_and_pages(self):
-        ids = [self.new(FAN)["complaint_id"]] + [self.new(FAN, answer(None))["complaint_id"] for _ in range(2)]
+        ids = [self.new(FAN, ROUTE)["complaint_id"]]
+        for _ in range(2):
+            self.campus = Campus()
+            ids.append(self.new(FAN, answer(None), ROUTE)["complaint_id"])
         body = self.get("/complaints", page_size=2).json()
         self.assertEqual(set(body), {"items", "page", "page_size", "total"})
         self.assertEqual((body["page"], body["page_size"]), (1, 2))
@@ -444,11 +474,12 @@ class TestComplaintApi(unittest.TestCase):
         self.assertEqual(self.get("/complaints", page_size=2, page=2).json()["items"][0]["complaint_id"], ids[0])
         self.assertEqual(self.get("/complaints", page=9999).json()["items"], [])
 
-        filters = {"status": "registered", "building_id": "h02", "category": "Electrical", "workflow_stage": "routing"}
+        filters = {"status": "registered", "building_id": "h02", "category": "Electrical",
+                   "workflow_stage": "awaiting_approval"}
         found = self.get("/complaints", **filters).json()
         self.assertTrue(set(ids) <= {item["complaint_id"] for item in found["items"]})
         for item in found["items"]:
-            self.assertEqual([item[name] for name in filters], ["registered", "H02", "Electrical", "routing"])
+            self.assertEqual([item[name] for name in filters], ["registered", "H02", "Electrical", "awaiting_approval"])
         self.assertEqual(self.get("/complaints", priority="high", status="registered").json()["total"], 0)
 
     def test_bad_filters(self):

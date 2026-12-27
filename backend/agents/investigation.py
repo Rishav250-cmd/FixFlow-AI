@@ -8,8 +8,8 @@ from pydantic import ConfigDict, Field, create_model
 
 from backend.orchestrator.state import ComplaintState
 
-from .complaint_client import call_complaint_tool
 from .llm import fill_form, gemini_model, read_prompt
+from .mcp_client import call_tool
 
 
 def investigation_form(complaint_ids):
@@ -33,7 +33,7 @@ async def find_duplicate(state, similar, model):
     return await fill_form(model, form, [SystemMessage(read_prompt("investigation.md")), HumanMessage(text)])
 
 
-async def investigate(state: ComplaintState, *, model=None, call=call_complaint_tool):
+async def investigate(state: ComplaintState, *, model=None, call=call_tool):
     """LangGraph node. Returns only the state fields it changed.
 
     It does not link the complaint. That is the job of the link_duplicate node.
