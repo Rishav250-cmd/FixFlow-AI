@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createComplaint, getBuildings, getMe } from './api.js'
 import { MAX_DESCRIPTION, MAX_PHOTOS, PHOTO_TYPES, findProblems, photoProblem, toFormData } from './complaint.js'
+import { BUTTON, Failure } from './ui.jsx'
 
 const EMPTY = { description: '', building_id: '', room_number: '', date: '', from: '', to: '' }
 const INPUT = 'mt-1 w-full rounded-md border border-slate-400 bg-white px-3 py-2 disabled:bg-slate-100'
-const BUTTON = 'rounded-md bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700 disabled:opacity-60'
 
 function Problem({ id, children }) {
   return children ? <p id={id} className="mt-1 text-sm text-red-700">{children}</p> : null
@@ -172,7 +172,7 @@ export default function ComplaintForm() {
           <Problem id="window-problem">{problems.window}</Problem>
         </fieldset>
 
-        {failure && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-800">{failure}</p>}
+        {failure && <Failure message={failure} />}
         <button type="submit" disabled={sending} className={BUTTON}>{sending ? 'Sending…' : 'Send complaint'}</button>
       </form>
     </section>

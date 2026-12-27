@@ -109,7 +109,6 @@ test('the detail page shows every part of the contract example', async () => {
   open('#/complaints/CF-1201')
   expect(await screen.findByRole('heading', { name: DETAIL.summary })).toBeTruthy()
   expect(row('Status')).toBe('Assigned')
-  expect(row('Progress')).toBe('Waiting for approval')
   expect(row('What you wrote')).toBe('Fan is noisy')
   expect(row('Reported')).toBe('3 Jan 2027, 10:00')
   expect(row('You are free')).toBe('4 Jan 2027, 14:00 to 17:00')
@@ -118,6 +117,24 @@ test('the detail page shows every part of the contract example', async () => {
   expect(row('Priority')).toBe('High')
   expect(screen.getAllByRole('img').map((image) => [image.alt, image.getAttribute('src')])).toEqual([
     ['The problem', DETAIL.photos[0].url], ['After the repair', 'http://api.test/after']])
+})
+
+test('progress is shown only until the complaint is assigned', async () => {
+  const assigned = { ...ITEM, complaint_id: 'CF-1202', status: 'assigned', workflow_stage: 'done' }
+  answers['/complaints?page=1&page_size=10'] = list([ITEM, assigned])
+  answers['/complaints/CF-1201'] = DETAIL
+  answers['/complaints/CF-1202'] = { ...DETAIL, ...assigned }
+  open('#/complaints')
+  const [first, second] = (await screen.findAllByRole('listitem')).map((item) => item.textContent)
+  expect(first).toMatch(/RegisteredWaiting for approval$/)
+  expect(second).toMatch(/Assigned$/)
+  await follow(screen.getByRole('link', { name: /CF-1201/ }))
+  await screen.findByText('What you wrote')
+  expect(row('Progress')).toBe('Waiting for approval')
+  cleanup()
+  open('#/complaints/CF-1202')
+  await screen.findByText('What you wrote')
+  expect(row('Progress')).toBeUndefined()
 })
 
 test('empty values are left out', async () => {

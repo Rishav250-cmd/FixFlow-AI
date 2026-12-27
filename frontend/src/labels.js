@@ -2,7 +2,7 @@
 
 export const STATUS = { registered: 'Registered', assigned: 'Assigned', in_progress: 'In progress', resolved: 'Resolved' }
 
-export const STAGE = {
+const STAGE = {
   analysing: 'Reading your complaint',
   investigating: 'Looking for similar complaints',
   routing: 'Choosing a department',
@@ -13,6 +13,9 @@ export const STAGE = {
   done: 'Checks finished',
   failed: 'Automatic checks failed',
 }
+
+/** What the agents are doing now. After the complaint is assigned, the status says enough. */
+export const progress = ({ status, workflow_stage }) => (status === 'registered' ? STAGE[workflow_stage] : undefined)
 
 export const RESOLUTION = { repaired: 'Repaired', rejected: 'Rejected' }
 

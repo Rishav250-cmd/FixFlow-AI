@@ -3,9 +3,8 @@
 
 import { useEffect, useState } from 'react'
 import { getComplaint } from './api.js'
-import { LEVEL, RESOLUTION, STAGE, STATUS, formatPlace, formatRange, formatTime } from './labels.js'
-
-const BUTTON = 'rounded-md border border-slate-400 px-3 py-2 text-sm font-medium hover:bg-slate-100'
+import { LEVEL, RESOLUTION, STATUS, formatPlace, formatRange, formatTime, progress } from './labels.js'
+import { Failure, QUIET_BUTTON } from './ui.jsx'
 
 /** One line of the page. A field without a value is left out. */
 function Row({ label, children }) {
@@ -67,16 +66,13 @@ export default function ComplaintDetail({ id }) {
     return (
       <section>
         {back}
-        <div role="alert" className="mt-6">
-          <p className="text-red-700">{failure.message}</p>
-          <button type="button" onClick={reload} className={`mt-3 ${BUTTON}`}>Try again</button>
-        </div>
+        <div className="mt-6"><Failure message={failure.message} onRetry={reload} /></div>
       </section>
     )
   }
   if (!complaint) return <section>{back}<p role="status" className="mt-6 text-slate-600">Loading {id}…</p></section>
 
-  const { appointment, photos, status, workflow_stage: stage } = complaint
+  const { appointment, photos, status } = complaint
   return (
     <section>
       {back}
@@ -87,7 +83,7 @@ export default function ComplaintDetail({ id }) {
 
       <dl className="mt-6 divide-y divide-slate-200 border-y border-slate-200">
         <Row label="Status">{STATUS[status]}</Row>
-        <Row label="Progress">{status !== 'resolved' && STAGE[stage]}</Row>
+        <Row label="Progress">{progress(complaint)}</Row>
         <Row label="Result">{RESOLUTION[complaint.resolution]}</Row>
         <Row label="Note">{complaint.resolution_note}</Row>
         <Row label="Resolved">{complaint.resolved_at && formatTime(complaint.resolved_at)}</Row>
@@ -114,14 +110,14 @@ export default function ComplaintDetail({ id }) {
             {photos.map((photo) => (
               <li key={photo.photo_id}>
                 <img src={photo.url} alt={photo.kind === 'after' ? 'After the repair' : 'The problem'}
-                  className="h-48 rounded-md border border-slate-300 object-contain" />
+                  className="max-h-48 max-w-full rounded-md border border-slate-300" />
                 <p className="mt-1 text-sm text-slate-600">{photo.kind === 'after' ? 'After the repair' : 'Before'}</p>
               </li>
             ))}
           </ul>
         </>
       )}
-      <button type="button" onClick={reload} className={`mt-6 ${BUTTON}`}>Refresh</button>
+      <button type="button" onClick={reload} className={`mt-6 ${QUIET_BUTTON}`}>Refresh</button>
     </section>
   )
 }
