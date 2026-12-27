@@ -9,8 +9,7 @@ The API between the frontend and the agents. The full agreement is in
 
 ## Run it
 
-Start the database, the Complaint server (8003) and the Notification server (8002) first, as
-in the [main README](../../README.md#getting-started). Then, from the repository root:
+Start the database and all four MCP servers (8000 to 8003) first, as in the [main README](../../README.md#getting-started). Then, from the repository root:
 
 ```bash
 FIXFLOW_DEV_USER=S01 python -m backend.api.main
@@ -41,18 +40,18 @@ All of it is in [dev_user.py](dev_user.py), which the real login will replace.
 
 1. The API checks the form and the photos, then saves the complaint.
 2. The student gets the answer at once, with stage `analysing`.
-3. The graph runs in the background: `analyse`, `investigate` and, for a duplicate,
-   `link_duplicate`.
+3. The graph runs in the background: `analyse`, `investigate`, `route` and `schedule`, or
+   `link_duplicate` for a duplicate. The stage changes with each step.
 
 | Stage afterwards | Meaning |
 | --- | --- |
-| `routing` | A new problem. It waits here, because the Routing agent is not connected yet. |
+| `awaiting_approval` | A new problem. A slot is held for 15 minutes, but nothing is booked. Admins cannot approve it yet. |
 | `done` | A duplicate. It is linked to the original and the student is told. |
 | `needs_admin_review` | The AI was unsure. Admins cannot answer this yet. |
-| `failed` | An error, or the API stopped during the run. It cannot be retried yet. |
+| `failed` | An error, a server that is down, or the API stopped before the run ended. It cannot be retried yet. |
 
-Run only one copy of the API. At start it marks unfinished runs as `failed`, and photo links
-work only with the copy that made them.
+Run only one copy of the API. At start it marks unfinished and waiting runs as `failed`, because
+they are kept in memory only. Photo links work only with the copy that made them.
 
 ## Photos
 

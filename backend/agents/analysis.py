@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.orchestrator.state import Category, ComplaintState, Level
 
-from .complaint_client import call_complaint_tool
 from .llm import fill_form, gemini_model, read_prompt
+from .mcp_client import call_tool
 
 
 MIN_CONFIDENCE = 0.6  # a starting guess, see docs/graph-design.md
@@ -41,7 +41,7 @@ async def classify(state, model, load_photo=None):
     return await fill_form(model, AnalysisForm, messages)
 
 
-async def analyse(state: ComplaintState, *, model=None, call=call_complaint_tool, load_photo=None):
+async def analyse(state: ComplaintState, *, model=None, call=call_tool, load_photo=None):
     """LangGraph node. Returns only the state fields it changed: analysis and review."""
     form = await classify(state, model or gemini_model(), load_photo)
     if form is None:

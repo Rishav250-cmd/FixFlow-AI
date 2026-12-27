@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from backend.agents.complaint_client import call_complaint_tool
+from backend.agents.mcp_client import call_tool
 from backend.agents.scheduling import ToolError
 from backend.orchestrator.state import Category, Level
 from data.seed.room_rules import is_valid_room
@@ -130,7 +130,7 @@ async def submit_complaint(
     # Photos are stored first. If that fails, no complaint exists and the student can simply try again.
     paths = await run_in_threadpool(photo_storage.save, uploads)
     try:
-        complaint = await call_complaint_tool("create_complaint", student_id=student["user_id"], **values)
+        complaint = await call_tool("create_complaint", student_id=student["user_id"], **values)
     except ToolError as error:
         await run_in_threadpool(photo_storage.delete, paths)
         raise ApiError("invalid_input", "The complaint could not be saved. Please check the form.", {}) from error

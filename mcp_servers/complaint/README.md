@@ -146,8 +146,8 @@ must also wait while `follow_up_claimed_until` is in the future.
 | Starts with `Busy:` | The follow-up worker is checking this complaint | Try again in a few seconds |
 | Anything else | The request breaks a rule, such as an unknown ID | Do not repeat the same request |
 
-Agents call the tools through `call_complaint_tool` in
-[complaint_client.py](../../backend/agents/complaint_client.py). It turns the first kind into a
+Agents call the tools through `call_tool` in
+[mcp_client.py](../../backend/agents/mcp_client.py). It turns the first kind into a
 `ConnectionError`, which LangGraph can retry, and all others into a `ToolError`.
 
 ## Embeddings
