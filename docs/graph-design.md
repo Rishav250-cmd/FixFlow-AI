@@ -1,8 +1,9 @@
 # Graph design
 
 This is the design for the LangGraph orchestrator: the shared state, the nodes, the
-branches, the approval pause and the MCP tools each agent needs. It is a design only.
-No orchestrator code exists yet.
+branches, the approval pause and the MCP tools each agent needs. Built so far:
+`analyse`, `investigate` and `link_duplicate`, in `backend/orchestrator/graph.py`. The run
+is not saved between steps yet, and `admin_review` does not pause yet. The rest is a design.
 
 It builds on [backend-integration.md](backend-integration.md) and keeps the field names
 already used by the Scheduling and Follow-up agents. The matching endpoints are in
