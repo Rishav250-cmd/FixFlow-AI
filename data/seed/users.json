@@ -1,0 +1,14 @@
+[
+  {"user_id":"S01","role":"student","name":"Student 01","email":"s01@example.test","building_id":"H02","room_number":"214"},
+  {"user_id":"S02","role":"student","name":"Student 02","email":"s02@example.test","building_id":"H01","room_number":"135"},
+  {"user_id":"S03","role":"student","name":"Student 03","email":"s03@example.test","building_id":"H03","room_number":"G52"},
+  {"user_id":"S04","role":"student","name":"Student 04","email":"s04@example.test","building_id":"H04","room_number":"G69"},
+  {"user_id":"S05","role":"student","name":"Student 05","email":"s05@example.test","building_id":"H05","room_number":"G86"},
+  {"user_id":"S06","role":"student","name":"Student 06","email":"s06@example.test","building_id":"H06","room_number":"F08"},
+  {"user_id":"S07","role":"student","name":"Student 07","email":"s07@example.test","building_id":"H07","room_number":"S38"},
+  {"user_id":"S08","role":"student","name":"Student 08","email":"s08@example.test","building_id":"H08","room_number":"G06"},
+  {"user_id":"S09","role":"student","name":"Student 09","email":"s09@example.test","building_id":"H09","room_number":"F71"},
+  {"user_id":"S10","role":"student","name":"Student 10","email":"s10@example.test","building_id":"H10","room_number":"S07"},
+  {"user_id":"A01","role":"admin","name":"Admin 01","email":"a01@example.test","building_id":null,"room_number":null},
+  {"user_id":"A02","role":"admin","name":"Admin 02","email":"a02@example.test","building_id":null,"room_number":null}
+]

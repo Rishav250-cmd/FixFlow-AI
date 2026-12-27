@@ -14,8 +14,8 @@ A complaint counts toward workload once when its assigned technician matches and
 its status is `assigned` or `in_progress`. A known technician with no active jobs
 has a workload of zero.
 
-The seed files still contain the status `closed`, so these tools return it. The planned
-database does not have it: a closed complaint becomes `resolved`.
+The four statuses are `registered`, `assigned`, `in_progress` and `resolved`, as in the
+database.
 
 ## Proposed tool
 
@@ -58,7 +58,7 @@ With the current seed data, try these calls:
 
 1. Call `list_maintenance_jobs` with `technician_id=T01` and `status=assigned`.
    You should see five complaints. Change the status to `in_progress` to see an empty list.
-2. Call `get_maintenance_job` with `complaint_id=CF-1002`. Its status is `closed`.
+2. Call `get_maintenance_job` with `complaint_id=CF-1002`. Its status is `resolved`.
 3. Call `get_technician_workload` with `technician_id=T01`. The count should be
    five. Try `T15` for zero and `T99` for an unknown technician.
 

@@ -49,7 +49,8 @@ complaint_types = {
     ]
 }
 
-statuses = ["registered", "assigned", "in_progress", "resolved", "closed"]
+# "resolved" is listed twice on purpose: two in five old complaints are finished.
+statuses = ["registered", "assigned", "in_progress", "resolved", "resolved"]
 priorities = ["low", "medium", "high"]
 
 technicians = {
@@ -61,7 +62,7 @@ technicians = {
 }
 
 with open(Path(__file__).parent / "hostels.json", encoding="utf-8") as file:
-    rooms_by_hostel = {hostel["hostel_id"]: all_rooms(hostel) for hostel in json.load(file)}
+    rooms_by_hostel = {hostel["building_id"]: all_rooms(hostel) for hostel in json.load(file)}
 hostels = list(rooms_by_hostel)
 
 complaints = []
@@ -79,15 +80,15 @@ for i in range(200):
         days=random.randint(0, 47)
     )
 
-    hostel_id = random.choice(hostels)
+    building_id = random.choice(hostels)
     # Not used. This draw picked the room before room_rules.py existed. Keeping it leaves
     # every other field in complaints.json as it was.
     random.randint(101, 399)
 
     complaint = {
         "complaint_id": f"CF-{1001 + i}",
-        "hostel_id": hostel_id,
-        "room_number": room_random.choice(rooms_by_hostel[hostel_id]),
+        "building_id": building_id,
+        "room_number": room_random.choice(rooms_by_hostel[building_id]),
         "category": category,
         "department_id": department_id,
         "description": random.choice(complaint_types[category]),

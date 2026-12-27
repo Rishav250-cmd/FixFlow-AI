@@ -179,7 +179,8 @@ The retry is a simple loop in the helper. Making it a graph branch would add thr
 arrows and a counter for no benefit.
 
 `analyse` also goes to `admin_review` when `confidence` is below 0.6. That number is a
-starting guess. Tune it with the 30 sample complaints.
+starting guess. Tune it with the 30 sample complaints. The unsure answer stays in the state as a
+suggestion for the admin and is not saved to the complaint.
 
 ### After admin review
 
@@ -343,21 +344,21 @@ new tools on those servers need Krishna's confirmation.
 
 | Node | Server | Tool | Status |
 | --- | --- | --- | --- |
-| `analyse` | Complaint | `save_analysis(complaint_id, category, severity, summary, is_emergency)`, which also creates the embedding | Proposed |
-| `investigate` | Complaint | `find_similar_complaints(complaint_id)`, which also returns `recurring_count` | Proposed |
+| `analyse` | Complaint | `save_analysis(complaint_id, category, severity, summary, is_emergency)`, which also creates the embedding | In repo |
+| `investigate` | Complaint | `find_similar_complaints(complaint_id)`, which also returns `recurring_count` | In repo |
 | `investigate` | Knowledge Base | `search_guidelines(query, category)` | Proposed |
 | `route` | Campus Directory | `list_departments()` | In repo |
-| `route` | Complaint | `save_routing(complaint_id, department_id, priority)` | Proposed |
+| `route` | Complaint | `save_routing(complaint_id, department_id, priority)` | In repo |
 | `schedule` | Campus Directory | `list_technicians(department_id)` | In repo |
 | `schedule` | Maintenance | `get_technician_workload(technician_id)` | In repo |
 | `schedule` | Scheduling | `get_active_reservation`, `get_available_slots`, `reserve_appointment_slot` | In repo |
 | `confirm` | Scheduling | `get_active_reservation`, `reserve_appointment_slot`, `confirm_appointment`, `cancel_reservation` | In repo |
 | `confirm` | Maintenance | `create_assignment(reservation_id)`, which also sets the complaint to `assigned`. Returns `assignment_id`, `decided_by` and `recipients` (user IDs mapped to email addresses). | Proposed, to be confirmed by Krishna |
 | `confirm` | Notification | `create_in_app_notification`, `send_email_notification` with `assignment_confirmed` | In repo |
-| `follow_up` | Complaint | `set_follow_up_plan(complaint_id, cycle_id, due_at, remind_at, reminder_recipient_id, escalation_recipient_id)` | Proposed |
-| `link_duplicate` | Complaint | `link_duplicate(complaint_id, duplicate_of)` | Proposed |
+| `follow_up` | Complaint | `set_follow_up_plan(complaint_id, cycle_id, due_at, remind_at, reminder_recipient_id, escalation_recipient_id)` | In repo |
+| `link_duplicate` | Complaint | `link_duplicate(complaint_id, duplicate_of)` | In repo |
 | `close` | Scheduling | `cancel_reservation(reservation_id)` | In repo |
-| `close` | Complaint | `close_complaint(complaint_id, reason)`, which sets `resolved` and `rejected`, also for linked duplicates | Proposed |
+| `close` | Complaint | `close_complaint(complaint_id, reason)`, which sets `resolved` and `rejected`, also for linked duplicates | In repo |
 | `link_duplicate`, `close` | Notification | `create_in_app_notification` with `status_update` | In repo |
 | `admin_review` | Complaint, Scheduling | `save_analysis`, `save_routing`, `cancel_reservation` | As above |
 
@@ -365,7 +366,9 @@ Outside the graph:
 
 | Used by | Server | Tool | Status |
 | --- | --- | --- | --- |
-| Follow-up worker | Complaint | `claim_follow_up(complaint_id)` and `save_follow_up(complaint_id, follow_up_claim_id, follow_up_events)`. A short claim blocks status changes during a check. | Proposed |
+| API, new complaint | Complaint | `create_complaint(student_id, building_id, description, room_number, window_start, window_end)` | In repo |
+| API | Complaint | `get_complaint(complaint_id)` | In repo |
+| Follow-up worker | Complaint | `claim_follow_up(complaint_id)` and `save_follow_up(complaint_id, follow_up_claim_id, follow_up_events)`. A short claim blocks status changes during a check. | In repo |
 | Follow-up worker | Notification | `create_in_app_notification` with `reminder` or `escalation` | In repo |
 | API, when a job is done | Scheduling | `complete_appointment(reservation_id)` | Proposed, to be confirmed by Krishna |
 

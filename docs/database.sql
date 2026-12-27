@@ -4,10 +4,10 @@
 -- Run it once on an empty database. Synthetic data only.
 -- LangGraph creates its own checkpoint tables, in a separate schema, so they are not here.
 --
--- To load the seed data, run this from the repository root and then run the file it makes:
---   python data/seed/build_seed_sql.py > seed.sql
--- It converts the JSON files to fit these tables and adds a user for each technician.
--- Synthetic students (S01...) and admins (A01...) are still to be added.
+-- To create the tables, load the seed data and add the embeddings, set DATABASE_URL and run
+-- this from the repository root:
+--   python -m mcp_servers.complaint.load_database
+-- The seed data has synthetic students (S01...), technicians (T01...) and admins (A01...).
 
 begin;
 

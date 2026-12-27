@@ -33,7 +33,7 @@ def insert(table, rows):
 
 def convert_building(hostel, department_ids):
     return {
-        "building_id": hostel["hostel_id"], "name": hostel["name"], "kind": "hostel",
+        "building_id": hostel["building_id"], "name": hostel["name"], "kind": "hostel",
         "hostel_type": hostel["type"], "rooms": hostel["rooms"], "floors": hostel["floors"],
         "room_style": hostel["room_style"], "capacity": hostel["capacity"], "occupied": hostel["occupied"],
         "department_id": department_ids[hostel["department"]],
@@ -41,23 +41,22 @@ def convert_building(hostel, department_ids):
 
 
 def convert_complaint(complaint):
-    # The database has no "closed" status. A closed complaint is a resolved one.
-    status = "resolved" if complaint["status"] == "closed" else complaint["status"]
     return {
-        "complaint_id": complaint["complaint_id"], "building_id": complaint["hostel_id"],
+        "complaint_id": complaint["complaint_id"], "building_id": complaint["building_id"],
         "room_number": complaint["room_number"], "category": complaint["category"],
         "department_id": complaint["department_id"], "description": complaint["description"],
-        "priority": complaint["priority"], "status": status,
-        "resolution": "repaired" if status == "resolved" else None,
+        "priority": complaint["priority"], "status": complaint["status"],
+        "resolution": "repaired" if complaint["status"] == "resolved" else None,
         "assigned_technician_id": complaint["assigned_technician_id"],
         "created_at": complaint["created_at"] + "+05:30",  # campus time
     }
 
 
 def check_rooms(complaints, hostels):
-    by_id = {hostel["hostel_id"]: hostel for hostel in hostels}
+    """Stop if a complaint has a room that does not exist."""
+    by_id = {hostel["building_id"]: hostel for hostel in hostels}
     for complaint in complaints:
-        if not is_valid_room(by_id[complaint["hostel_id"]], complaint["room_number"]):
+        if not is_valid_room(by_id[complaint["building_id"]], complaint["room_number"]):
             raise ValueError(f"{complaint['complaint_id']} has an invalid room: {complaint['room_number']!r}")
 
 
@@ -69,9 +68,11 @@ def build_sql():
     check_rooms(complaints, hostels)
     department_ids = {row["name"]: row["department_id"] for row in departments}
 
-    # Every technician is also a user. They have no password, so they cannot log in yet.
-    users = [{"user_id": row["technician_id"], "role": "technician", "name": row["name"],
-              "email": row["technician_id"].lower() + "@example.test"} for row in technicians]
+    # Every technician is also a user. No seed user has a password, so nobody can log in yet.
+    users = read("users.json") + [
+        {"user_id": row["technician_id"], "role": "technician", "name": row["name"],
+         "email": row["technician_id"].lower() + "@example.test", "building_id": None, "room_number": None}
+        for row in technicians]
 
     return "\n".join([
         "begin;",

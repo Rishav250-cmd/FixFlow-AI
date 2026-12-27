@@ -1,0 +1,20 @@
+# Local PostgreSQL with pgvector, for development only.
+# It accepts connections from this computer only, so the simple password is fine here.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: fixflow
+      POSTGRES_PASSWORD: fixflow
+      POSTGRES_DB: fixflow
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fixflow"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db-data:

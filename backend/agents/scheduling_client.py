@@ -50,11 +50,26 @@ async def scheduling_tools():
         yield call
 
 
-async def scheduling_node(state):
-    """LangGraph-compatible partial state update; the team owns the final shared schema."""
+def scheduling_request(state):
+    """Build the agent's request from the shared state in backend/orchestrator/state.py."""
+    return {"complaint_id": state["complaint_id"], "department_id": state["routing"]["department_id"],
+            "window_start": state["student_window"]["start"], "window_end": state["student_window"]["end"],
+            "duration_minutes": state["routing"]["duration_minutes"]}
+
+
+async def scheduling_node(state, *, connect=scheduling_tools):
+    """LangGraph node. Returns only the state fields it changed: scheduling_result and review."""
+    async with connect() as call:
+        result = await propose_schedule(scheduling_request(state), call)
+    review = None
+    if result["status"] in ("no_slot", "needs_review"):
+        review = {"step": "schedule", "reason": result["reason"]}
+    return {"scheduling_result": result, "review": review}
+
+
+async def propose_once(request):
     async with scheduling_tools() as call:
-        result = await propose_schedule(state["scheduling_request"], call)
-    return {"scheduling_result": result}
+        return await propose_schedule(request, call)
 
 
 if __name__ == "__main__":
@@ -63,4 +78,4 @@ if __name__ == "__main__":
         parser.add_argument(field)
     parser.add_argument("duration_minutes", type=int)
     request = vars(parser.parse_args())
-    print(json.dumps(asyncio.run(scheduling_node({"scheduling_request": request})), indent=2))
+    print(json.dumps(asyncio.run(propose_once(request)), indent=2))

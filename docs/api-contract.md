@@ -507,13 +507,13 @@ conversion, so the frontend only ever sees the first column.
 
 | API | Graph state | MCP tools today | Database |
 | --- | --- | --- | --- |
-| `building_id` | `location["building_id"]` | `hostel_id` in Campus Directory and Maintenance | `building_id` |
+| `building_id` | `location["building_id"]` | `building_id` | `building_id` |
 | `room_number` | `location["room_number"]` | `room_number` | `room_number` |
 | `student_window.start`, `.end` | `student_window` | `window_start`, `window_end` | `complaints.window_start`, `window_end` |
 | `start`, `end` of a booking | `start`, `end` | `start`, `end` | `reservations.starts_at`, `ends_at` |
 | `action`: `approve` or `edit` | `decision["action"]` | `decision`: `approved` | `approvals.action` |
 | `values` in a decision | Copied into the fields it fixes | None | `approvals.review_values` |
-| `reason` in a decision | `decision["reason"]` or `review["admin_reason"]` | `reason` in `close_complaint` (proposed) | `approvals.reason`, then `complaints.resolution_note` |
+| `reason` in a decision | `decision["reason"]` or `review["admin_reason"]` | `reason` in `close_complaint` | `approvals.reason`, then `complaints.resolution_note` |
 | `waiting_since` in the queue | None | None | `approvals.created_at` |
 | `note` in a status update | None | None | `complaints.resolution_note` |
 | `photos[].url`, a short-lived link | `photo_paths` | None | `complaint_photos.storage_path` |
@@ -524,10 +524,8 @@ conversion, so the frontend only ever sees the first column.
 `end` is a reserved word in PostgreSQL, which is why the database uses `starts_at` and
 `ends_at`.
 
-Three values also differ until the MCP servers use the shared database:
+Two values also differ until the MCP servers use the shared database:
 
-- **Complaint status:** the seed files contain `closed`. The database, API and graph use
-  `resolved` with the resolution `repaired`. `data/seed/build_seed_sql.py` converts it.
 - **Reservation status:** the Scheduling server has `held`, `confirmed` and `cancelled`. The
   database adds `expired` (a hold ran out) and `completed` (the job is done).
 - **Notification time:** the Notification server returns UTC without an offset, such as
