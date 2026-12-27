@@ -57,8 +57,14 @@ work only with the copy that made them.
 ## Photos
 
 The API looks at the first bytes of each file, not at its name. Photos get random names and
-are stored in `data/uploads/`, which Git ignores. Hidden details inside a photo, such as the
-place where it was taken, are **not** removed yet.
+are stored in `data/uploads/`, which Git ignores.
+
+Before a photo is stored or sent to Gemini, the API turns it upright and saves it again from its
+pixels only. This removes hidden data such as the place, the time and the phone model. The
+original file is not kept. It also removes the colour profile, so colours can change slightly.
+Anything visible in the picture, such as a face or a name plate, stays.
+
+A damaged photo gets `photo_type`. A photo over 50 million pixels gets `photo_too_large`.
 
 ## Tests
 

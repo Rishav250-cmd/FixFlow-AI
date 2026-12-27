@@ -5,8 +5,10 @@ Photos are never public. The API gives out links that work for a few minutes.
 
 import hashlib
 import hmac
+import io
 import os
 import secrets
+import threading
 import time
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -14,6 +16,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
+from PIL import Image, ImageOps
 
 from mcp_servers.complaint.store import database
 
@@ -23,9 +26,12 @@ from .errors import ApiError, invalid_input
 router = APIRouter()
 MAX_PHOTOS = 3
 MAX_BYTES = 5 * 1024 * 1024
+MAX_PIXELS = 50_000_000  # a small file can hold a huge picture that would fill the memory
 LINK_SECONDS = 300
 LINK_KEY = secrets.token_bytes(32)  # new at every start, so old links stop working
 TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+FORMATS = {".jpg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+ONE_AT_A_TIME = threading.Lock()  # opened photos need a lot of memory
 
 
 def folder():
@@ -43,8 +49,31 @@ def find_type(data):
     raise ApiError("photo_type", "Photos must be JPEG, PNG or WebP images.")
 
 
+def remove_metadata(suffix, data):
+    """Return the photo upright and without hidden data, such as the place, time and phone model.
+
+    Only the pixels are copied into a new file, so nothing else can be left behind.
+    """
+    try:
+        with ONE_AT_A_TIME, Image.open(io.BytesIO(data), formats=[FORMATS[suffix]]) as photo:
+            if photo.width * photo.height > MAX_PIXELS:
+                raise ApiError("photo_too_large", "This photo has too many pixels. Please send a smaller one.")
+            # Phones often save a photo sideways, with a note on how to turn it. Turn it before the note is lost.
+            upright = ImageOps.exif_transpose(photo)
+            see_through = suffix != ".jpg" and upright.has_transparency_data
+            upright = upright.convert("RGBA" if see_through else "RGB")
+            upright.info.clear()
+            clean = io.BytesIO()
+            upright.save(clean, FORMATS[suffix], **({} if suffix == ".png" else {"quality": 90}))
+    except ApiError:
+        raise
+    except Exception as error:  # a damaged file can fail in many ways
+        raise ApiError("photo_type", "A photo could not be opened. Please send a JPEG, PNG or WebP image.") from error
+    return clean.getvalue()
+
+
 async def read_uploads(uploads):
-    """Return (file type, bytes) for each photo, or raise the error from the API contract."""
+    """Return (file type, clean bytes) for each photo, or raise the error from the API contract."""
     # A browser form without a chosen photo sends one empty file without a name.
     uploads = [upload for upload in uploads if upload.filename or upload.size]
     if len(uploads) > MAX_PHOTOS:
@@ -55,7 +84,7 @@ async def read_uploads(uploads):
         if len(data) > MAX_BYTES:
             raise ApiError("photo_too_large", "Each photo can be at most 5 MB.")
         photos.append((find_type(data), data))
-    return photos
+    return [(suffix, await run_in_threadpool(remove_metadata, suffix, data)) for suffix, data in photos]
 
 
 def save(photos):

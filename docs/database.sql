@@ -144,7 +144,8 @@ create index complaints_due_idx        on complaints (due_at)
 --   where new.complaint_id = :id
 --     and old.status <> 'resolved'
 --     and old.duplicate_of is null
---   order by old.embedding <=> new.embedding
+--   order by coalesce(old.room_number = new.room_number, false) desc,   -- same room first
+--            old.embedding <=> new.embedding
 --   limit 5;
 
 create table complaint_photos (

@@ -21,7 +21,8 @@ A repair of the old problem must also fix the new one.
   affected, such as "WiFi not working", is not clearly shared.
 - **Room not given:** it is a duplicate only if the text clearly names the same place.
 
-The list is sorted by similar wording. The first one is often **not** a duplicate. If several fit,
+The list starts with complaints from the same room, then other rooms, each sorted by similar
+wording. The first one is often **not** a duplicate. If several fit,
 choose the best match. If you are not sure, give null: a wrong match can hide a real problem.
 
 ## reason

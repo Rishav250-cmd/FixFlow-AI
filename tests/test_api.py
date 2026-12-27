@@ -3,6 +3,7 @@
 Only the network, the LLM and the embeddings are faked. Set TEST_DATABASE_URL to run them.
 """
 
+import io
 import json
 import logging
 import os
@@ -15,6 +16,8 @@ from unittest.mock import AsyncMock, patch
 import psycopg
 from fastapi.testclient import TestClient
 from mcp.server.fastmcp.exceptions import ToolError as ServerToolError
+from PIL import Image, ImageCms
+from PIL.PngImagePlugin import PngInfo
 
 from backend.agents.scheduling import ToolError
 from backend.api import complaints, photos, runs
@@ -34,7 +37,41 @@ DETAIL_FIELDS = LIST_FIELDS | {"student_window", "department", "photos", "duplic
 FAN = {"category": "Electrical", "severity": "medium", "summary": "The ceiling fan is noisy.",
        "is_emergency": False, "confidence": 0.9}
 FORM = {"description": "Fan is noisy", "building_id": "H02", "room_number": "214"}
-JPEG, PNG, WEBP = b"\xff\xd8\xff" + b"j" * 50, b"\x89PNG\r\n\x1a\n" + b"p" * 50, b"RIFF\0\0\0\0WEBP" + b"w" * 50
+CORNERS = {(10, 10): (255, 0, 0), (50, 10): (0, 255, 0), (10, 30): (0, 0, 255), (50, 30): (255, 255, 255)}
+# How a camera would store an upright picture for each value of the orientation note.
+STORED = {1: None, 2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180,
+          4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_90,
+          7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_270}
+
+
+def picture(kind, orientation=1, **options):
+    """A 60 x 40 picture with a different colour in each corner, as a file."""
+    image = Image.new("RGB", (60, 40))
+    for (x, y), colour in CORNERS.items():
+        image.paste(colour, (x // 30 * 30, y // 20 * 20, x // 30 * 30 + 30, y // 20 * 20 + 20))
+    if STORED[orientation] is not None:
+        image = image.transpose(STORED[orientation])
+    file = io.BytesIO()
+    image.save(file, kind, **options)
+    return file.getvalue()
+
+
+def picture_with_metadata(kind, orientation):
+    exif = Image.Exif()
+    exif[0x0112], exif[0x010F] = orientation, "SECRET phone"
+    exif.get_ifd(0x8825).update({1: "N", 2: (25.0, 29.0, 31.0), 3: "E", 4: (81.0, 51.0, 49.0), 29: "SECRET date"})
+    options = {"exif": exif, "icc_profile": ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()}
+    if kind == "PNG":
+        options["pnginfo"] = PngInfo()
+        options["pnginfo"].add_text("Comment", "SECRET text")
+    else:
+        options["xmp"] = b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>SECRET place</x:xmpmeta>"
+    if kind == "JPEG":
+        options["comment"] = "SECRET comment"
+    return picture(kind, orientation, **options) + b"SECRET data after the end"
+
+
+JPEG, PNG, WEBP = picture("JPEG"), picture("PNG"), picture("WEBP")
 
 
 async def call_tool(name, **arguments):
@@ -210,11 +247,48 @@ class TestComplaintApi(unittest.TestCase):
         self.assertEqual([set(photo) for photo in body["photos"]], [{"photo_id", "kind", "url", "created_at"}] * 3)
         self.assertEqual({photo["kind"] for photo in body["photos"]}, {"before"})
         opened = [self.client.get(photo["url"]) for photo in body["photos"]]
-        self.assertEqual({(reply.headers["content-type"], reply.content) for reply in opened},
-                         {("image/jpeg", JPEG), ("image/png", PNG), ("image/webp", WEBP)})
+        self.assertEqual({(reply.headers["content-type"], Image.open(io.BytesIO(reply.content)).format)
+                          for reply in opened}, {("image/jpeg", "JPEG"), ("image/png", "PNG"), ("image/webp", "WEBP")})
         self.assertNotIn("a.jpg", {path.name for path in Path(self.photo_dir).iterdir()})
         human = self.model.requests[0][1]
         self.assertEqual(sum(part["type"] != "text" for part in human.content), 3)
+
+    def test_hidden_data_is_removed_before_storing_and_before_the_ai(self):
+        for kind in ("JPEG", "PNG", "WEBP"):
+            with self.subTest(kind=kind):
+                original = picture_with_metadata(kind, 6)
+                before = Image.open(io.BytesIO(original))
+                self.assertTrue(before.getexif().get_ifd(0x8825))  # the test photo really has a location
+                self.assertIn(b"SECRET", original)
+
+                self.answers(FAN, answer(None))
+                with patch.object(runs, "load_photo", wraps=photos.load_photo) as loaded:
+                    body = self.post(files=[original]).json()
+                stored = self.client.get(body["photos"][0]["url"]).content
+                self.assertNotIn(b"SECRET", stored)
+                image = Image.open(io.BytesIO(stored))
+                self.assertEqual(dict(image.getexif()), {})
+                self.assertEqual(set(image.info) & {"exif", "xmp", "icc_profile", "comment", "Comment"}, set())
+                loaded.assert_awaited_once()  # the AI gets the stored file, never the original
+                self.assertEqual((Path(self.photo_dir) / loaded.await_args.args[0]).read_bytes(), stored)
+
+    def test_photos_stay_upright(self):
+        for kind in ("JPEG", "PNG", "WEBP"):
+            for orientation in STORED:
+                with self.subTest(kind=kind, orientation=orientation):
+                    original = picture_with_metadata(kind, orientation)
+                    suffix = photos.find_type(original)
+                    image = Image.open(io.BytesIO(photos.remove_metadata(suffix, original)))
+                    self.assertEqual(image.size, (60, 40))
+                    for place, colour in CORNERS.items():
+                        for found, expected in zip(image.convert("RGB").getpixel(place), colour):
+                            self.assertAlmostEqual(found, expected, delta=12)
+
+    def test_see_through_pictures_stay_see_through(self):
+        file = io.BytesIO()
+        Image.new("RGBA", (20, 20), (255, 0, 0, 0)).save(file, "PNG")
+        image = Image.open(io.BytesIO(photos.remove_metadata(".png", file.getvalue())))
+        self.assertEqual(image.getpixel((5, 5))[3], 0)
 
     def test_photo_links_expire_and_cannot_be_changed(self):
         url = self.new(files=[JPEG])["photos"][0]["url"]
@@ -231,11 +305,15 @@ class TestComplaintApi(unittest.TestCase):
         for uploads, status, code, fields in [
             ([b"GIF89a"], 415, "photo_type", None), ([b"<svg></svg>"], 415, "photo_type", None),
             ([b""], 415, "photo_type", None), ([JPEG, b"%PDF-1.7"], 415, "photo_type", None),
+            ([JPEG[:-200]], 415, "photo_type", None), ([PNG[:40]], 415, "photo_type", None),
+            ([b"\xff\xd8\xffnot a photo"], 415, "photo_type", None),
             ([big + b"x"], 413, "photo_too_large", None), ([big + b"x" * 12_000_000], 413, "photo_too_large", None),
             ([JPEG] * 4, 422, "invalid_input", {"photos"}),
         ]:
             with self.subTest(code=code, uploads=len(uploads)):
                 self.assert_error(self.post(files=uploads), status, code, fields)
+        with patch.object(photos, "MAX_PIXELS", 60 * 40 - 1):
+            self.assert_error(self.post(files=[JPEG]), 413, "photo_too_large")
         self.assertEqual(self.count(), before)
         self.assertEqual(set(Path(self.photo_dir).iterdir()), files)
         self.assertEqual(len(self.new(files=[big])["photos"]), 1)  # exactly 5 MB is allowed

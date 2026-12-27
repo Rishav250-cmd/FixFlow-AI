@@ -154,6 +154,22 @@ class TestComplaintServer(unittest.IsolatedAsyncioTestCase):
         ids = [self.analysed(building="H08", category="Other") for _ in range(7)]
         self.assertEqual(len(server.find_similar_complaints(ids[0])["similar_complaints"]), 5)
 
+    def test_same_room_comes_before_more_similar_complaints(self):
+        place = {"category": "Civil", "building": "H08"}
+        self.sql("DELETE FROM complaints WHERE building_id = 'H08' AND category = 'Civil'")
+        others = [self.analysed("The fan is noisy", room=room, **place) for room in ("G02", "G03", "G04", "G05", "G06")]
+        no_room = self.analysed("The fan is noisy", room="", **place)
+        same_room = [self.analysed(summary, room="G01", **place) for summary in ("The tap leaks", "The fan and light")]
+        new = self.analysed("The fan is noisy", room="G01", **place)
+
+        found = server.find_similar_complaints(new)["similar_complaints"]
+        # By similarity alone, the two from the same room would be in places 7 and 8.
+        self.assertEqual([row["complaint_id"] for row in found], same_room[::-1] + others[:3])
+        self.assertLess(found[0]["similarity"], found[2]["similarity"])
+        # Without a room there is no same room, so only the similarity counts.
+        found = server.find_similar_complaints(no_room)["similar_complaints"]
+        self.assertEqual([row["complaint_id"] for row in found], others)
+
     async def test_the_investigation_agent_uses_the_real_search(self):
         async def call(name, **arguments):
             return getattr(server, name)(**arguments)
