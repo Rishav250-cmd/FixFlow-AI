@@ -10,7 +10,7 @@ their name and date in their own commit. Do not fill in a row for someone else.
 | Graph design | [graph-design.md](graph-design.md) |
 | API contract | [api-contract.md](api-contract.md) |
 | Database tables | [database.sql](database.sql) |
-| Tool lists | [Complaint](../mcp_servers/complaint/README.md), [Maintenance](../mcp_servers/maintenance/README.md), [Scheduling](../mcp_servers/scheduling/README.md), [Notification](../mcp_servers/notification/README.md) |
+| Tool lists | [Complaint](../mcp_servers/complaint/README.md), [Campus Directory](../mcp_servers/directory/README.md), [Maintenance](../mcp_servers/maintenance/README.md), [Scheduling](../mcp_servers/scheduling/README.md), [Notification](../mcp_servers/notification/README.md) |
 | Screen sketches | [sketches](sketches/README.md) |
 | Seed data converter | [build_seed_sql.py](../data/seed/build_seed_sql.py) |
 
@@ -25,6 +25,7 @@ their name and date in their own commit. Do not fill in a row for someone else.
 | Who builds the Knowledge Base server? | Not decided | Rishav | |
 | Are `create_assignment` and `complete_appointment` right? | Proposed | Krishna | |
 | When do Scheduling and Notification move from SQLite to PostgreSQL? | Not decided | Krishna | |
+| Is `building_id` the name everywhere, instead of `hostel_id`? | Yes. The seed files, Directory and Maintenance were changed to match the database. | Soumya, Krishna | |
 | Are the three sketches right? | Draft | Krishna | |
 | What happens to the 126 seed complaints that are still open? | They stay open | Soumya | |
 | Are the synthetic students and admins right? | 10 students and 2 admins in [users.json](../data/seed/users.json) | Soumya | |

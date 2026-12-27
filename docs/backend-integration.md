@@ -2,9 +2,9 @@
 
 This guide covers the Maintenance, Scheduling and Notification MCP servers,
 the Scheduling and Follow-up agents, and the periodic follow-up worker.
-The local checks use synthetic data. The main graph, FastAPI approval
-endpoint and authoritative Complaint MCP source are still placeholders
-in the checked-out branch.
+The local checks use synthetic data. The main graph and FastAPI approval
+endpoint are still placeholders. The Complaint MCP server exists, but the
+follow-up worker is not connected to it yet.
 
 ## Start the services
 
@@ -27,9 +27,9 @@ live campus data.
 
 ## Scheduling and admin approval
 
-1. **After Routing**, populate `state["scheduling_request"]`. Include
-   `complaint_id`, `department_id`, `window_start`, `window_end` and integer
-   `duration_minutes`. Take the window from the student and supply ISO
+1. **After Routing**, the node reads `complaint_id`, `student_window`
+   (`start`, `end`) and `routing` (`department_id` and integer
+   `duration_minutes`) from the shared state. Supply ISO
    timestamps with explicit offsets. The node supports windows up to seven
    days and durations from 1 to 480 minutes.
 2. Register the async `backend.agents.scheduling_client.scheduling_node`,

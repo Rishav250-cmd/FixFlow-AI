@@ -39,19 +39,20 @@ It expires after at most 15 minutes, or you can release it with Scheduling's
 
 ## Handoff to the main graph
 
-The proposed async node is `scheduling_node(state)` in `scheduling_client.py`.
+The async node is `scheduling_node(state)` in `scheduling_client.py`.
 It waits for each MCP response using `await`. Register it after Routing, or
 call `propose_schedule(request, call)` with the team's own connected MCP client.
 That callable takes a tool name and keyword arguments, returns the decoded tool
 data and raises `ToolError` for MCP tool errors. Transport errors propagate so
 the graph can retry or alert an admin.
 
-Input example:
+The node reads these fields of the shared state, described in
+[docs/graph-design.md](../../docs/graph-design.md), section 4:
 
 ```json
-{"scheduling_request": {"complaint_id": "CF-1001", "department_id": "D01",
-  "window_start": "2030-01-02T14:00+05:30", "window_end": "2030-01-02T15:00+05:30",
-  "duration_minutes": 30}}
+{"complaint_id": "CF-1001",
+ "routing": {"department_id": "D01", "duration_minutes": 30},
+ "student_window": {"start": "2030-01-02T14:00+05:30", "end": "2030-01-02T15:00+05:30"}}
 ```
 
 Supply whole-minute timestamps with offsets, a positive window of up to seven
@@ -60,8 +61,9 @@ this node schedules one complaint at a time. Among available technicians with
 suitable slots, it sorts by fewest active jobs, earliest start, then technician ID.
 If a competing request takes a slot, the agent tries the next ranked option.
 
-The node returns a partial state update under `scheduling_result` containing
-`complaint_id`, `department_id`, `status`, `reason` and `reservation`.
+The node returns `scheduling_result`, containing `complaint_id`, `department_id`, `status`,
+`reason` and `reservation`. It also returns `review`: the step and reason for `no_slot` and
+`needs_review`, so the graph can go to `admin_review`, and `null` for the other two.
 
 | Status | Graph action |
 | --- | --- |
@@ -71,4 +73,4 @@ The node returns a partial state update under `scheduling_result` containing
 | `already_confirmed` | A prior execution already booked this complaint. Reconcile the graph state using the existing reservation ID. |
 
 Admin approval, confirmation, assignment writes and notifications belong to the
-main workflow. Its shared-state schema and approval service remain team integration points.
+main workflow. Its approval service remains a team integration point.

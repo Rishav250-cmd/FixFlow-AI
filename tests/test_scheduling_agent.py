@@ -1,9 +1,14 @@
 import tempfile
 import unittest
+from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+from langgraph.graph import END, START, StateGraph
+
 from backend.agents.scheduling import ToolError, propose_schedule
+from backend.agents.scheduling_client import scheduling_node
+from backend.orchestrator.state import ComplaintState
 from mcp_servers.directory.server import list_technicians
 from mcp_servers.scheduling import calendar_store, server
 
@@ -36,6 +41,32 @@ class TestSchedulingAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["reservation"]["status"], "held")
         retry = await propose_schedule(self.request, self.call)
         self.assertEqual(first["reservation"], retry["reservation"])
+
+    async def test_node_works_with_the_shared_state(self):
+        @asynccontextmanager
+        async def connect():
+            yield self.call
+
+        async def schedule(state):
+            return await scheduling_node(state, connect=connect)
+
+        builder = StateGraph(ComplaintState)
+        builder.add_node("schedule", schedule)
+        builder.add_edge(START, "schedule")
+        builder.add_edge("schedule", END)
+        graph = builder.compile()
+        state = {"complaint_id": "CF-1001", "routing": {"department_id": "D01", "duration_minutes": 30},
+                 "student_window": {"start": self.request["window_start"], "end": self.request["window_end"]},
+                 "review": {"step": "route", "reason": "An old problem"}}
+        held = await graph.ainvoke(state)
+        self.assertEqual(held["scheduling_result"]["status"], "awaiting_approval")
+        self.assertIsNone(held["review"])
+
+        # The hold is for 30 minutes, so a 60 minute repair no longer matches it.
+        state["routing"]["duration_minutes"] = 60
+        changed = await graph.ainvoke(state)
+        self.assertEqual(changed["scheduling_result"]["status"], "needs_review")
+        self.assertEqual(changed["review"], {"step": "schedule", "reason": changed["scheduling_result"]["reason"]})
 
     async def test_ties_use_time_then_technician_id(self):
         self.workloads["T01"] = 1

@@ -91,7 +91,7 @@ def create_complaint(student_id: str, building_id: str, description: str, room_n
         if not db.execute("SELECT 1 FROM users WHERE user_id = %s AND role = 'student' AND is_active",
                           (student,)).fetchone():
             raise ValueError(f"No active student found with ID {student}")
-        place = db.execute("SELECT building_id AS hostel_id, rooms, floors, room_style FROM buildings "
+        place = db.execute("SELECT building_id, rooms, floors, room_style FROM buildings "
                            "WHERE building_id = %s", (building,)).fetchone()
         if place is None:
             raise ValueError(f"No building found with ID {building}")

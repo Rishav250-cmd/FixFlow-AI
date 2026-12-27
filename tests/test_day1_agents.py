@@ -53,13 +53,13 @@ class TestDay1Agents(unittest.IsolatedAsyncioTestCase):
             ("get_maintenance_job", {"complaint_id": "CF-1002"}),
         )
         self.assertIn('"active_jobs": 5', output)
-        self.assertIn('"status": "closed"', output)
+        self.assertIn('"status": "resolved"', output)
         self.assertIn("All done", output)
 
     async def test_soumya_directory_agent(self):
         output = await self.run_agent(
             soumya_agent,
-            ("get_hostel_info", {"hostel_id": "H02"}),
+            ("get_hostel_info", {"building_id": "H02"}),
             ("get_department_info", {"department_id": "D01"}),
         )
         self.assertIn("Chandrashekhar Azad", output)

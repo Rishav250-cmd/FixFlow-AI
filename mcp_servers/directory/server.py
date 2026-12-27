@@ -30,15 +30,15 @@ def list_hostels() -> list[dict]:
 
 
 @mcp.tool()
-def get_hostel_info(hostel_id: str) -> dict:
-    """Find a hostel using its hostel ID."""
+def get_hostel_info(building_id: str) -> dict:
+    """Find a hostel using its building ID, such as H02."""
     hostels = load_data("hostels.json")
 
     for hostel in hostels:
-        if hostel["hostel_id"].lower() == hostel_id.lower():
+        if hostel["building_id"].lower() == building_id.lower():
             return hostel
 
-    return {"error": f"No hostel found with ID {hostel_id}"}
+    return {"error": f"No hostel found with ID {building_id}"}
 
 
 @mcp.tool()

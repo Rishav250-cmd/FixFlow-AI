@@ -52,7 +52,7 @@ A scripted model stands in for Gemini, but the MCP servers and tool calls are re
 
 ## Recorded runs
 
-These were recorded before the hostels were renamed. `Hostel B` (H02) is now `Chandrashekhar Azad`.
+These were recorded before three names changed: `Hostel B` (H02) is now `Chandrashekhar Azad`, `hostel_id` is now `building_id`, and the status `closed` is now `resolved`.
 
 Run on 26 December 2026 with `GEMINI_MODEL=gemini-3.5-flash-lite`. Excerpts; server logs and some result fields are left out.
 

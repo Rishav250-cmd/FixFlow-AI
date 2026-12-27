@@ -248,7 +248,7 @@ docker compose up -d --wait
 python -m mcp_servers.complaint.load_database
 ```
 
-The Campus Directory server runs over stdio, so the agents that use it start it themselves.
+The Campus Directory server runs over stdio, so the agents that use it start it themselves. See [mcp_servers/directory/README.md](mcp_servers/directory/README.md).
 
 ### 5. Start the frontend
 
@@ -258,7 +258,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173`. The student complaint form works in demo mode: it uses made-up answers from `src/mockApi.js` and sends nothing. Once the API exists, set its address in `frontend/.env.local`:
+
+```
+VITE_API_URL=http://localhost:8080/api/v1
+```
+
+The API must then allow requests from `http://localhost:5173` (CORS).
 
 ## Environment variables
 
@@ -268,6 +274,7 @@ Open `http://localhost:5173`.
 | `GOOGLE_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | Optional. Uses another Gemini model, for example when the default is overloaded |
 | `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server |
+| `VITE_API_URL` | Optional, in `frontend/.env.local`. The API's address. Without it, the frontend uses mock data. |
 
 The email and login variables will be added to `.env.example` with the features that need them.
 
@@ -303,8 +310,9 @@ Never commit your `.env` file.
 # Python tests, from the repository root
 python -m unittest discover -s tests -v
 
-# Frontend build check
+# Frontend tests and build check
 cd frontend
+npm test
 npm run build
 ```
 

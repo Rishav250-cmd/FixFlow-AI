@@ -19,7 +19,7 @@ def floor_labels(hostel):
         return [str(floor) for floor in range(1, floors + 1)]
     if style == "alphanumeric" and floors <= len(LETTER_FLOORS):
         return LETTER_FLOORS[:floors]
-    raise ValueError(f"Unsupported room settings for {hostel['hostel_id']}")
+    raise ValueError(f"Unsupported room settings for {hostel['building_id']}")
 
 
 def all_rooms(hostel):
