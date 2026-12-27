@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from mcp_servers.complaint.store import ServiceUnavailable
 
-from . import complaints, photos
+from . import auth, buildings, complaints, photos
 from .dev_user import warn_if_enabled
 from .errors import SafetyNet, add_error_handlers
 from .runs import fail_interrupted_runs
@@ -34,8 +34,8 @@ async def lifespan(app):
 
 app = FastAPI(title="FixFlow API", lifespan=lifespan)
 add_error_handlers(app)
-app.include_router(complaints.router, prefix="/api/v1")
-app.include_router(photos.router, prefix="/api/v1")
+for part in (auth, buildings, complaints, photos):
+    app.include_router(part.router, prefix="/api/v1")
 app.add_middleware(SafetyNet)
 # Added last, so it is outermost and the browser can also read error answers.
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"],

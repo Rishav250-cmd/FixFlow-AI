@@ -161,8 +161,8 @@ class TestComplaintApi(unittest.TestCase):
                 os.environ.pop("FIXFLOW_DEV_USER")
                 if value is not None:
                     os.environ["FIXFLOW_DEV_USER"] = value
-                self.assert_error(self.get("/complaints"), 401, "not_logged_in")
-                self.assert_error(self.get("/complaints/CF-1001"), 401, "not_logged_in")
+                for path in ("/complaints", "/complaints/CF-1001", "/auth/me", "/buildings"):
+                    self.assert_error(self.get(path), 401, "not_logged_in")
                 self.assert_error(self.post(), 401, "not_logged_in")
 
     def test_the_temporary_user_works_only_on_this_computer(self):
@@ -176,6 +176,28 @@ class TestComplaintApi(unittest.TestCase):
         self.sql("UPDATE users SET is_active = false WHERE user_id = 'S03'")
         self.log_in("S03")
         self.assert_error(self.get("/complaints"), 401, "not_logged_in")
+
+    # The user and the building list, for the form
+
+    def test_me(self):
+        self.assertEqual(self.get("/auth/me").json(), {
+            "user_id": "S01", "role": "student", "name": "Student 01", "email": "s01@example.test",
+            "building_id": "H02", "room_number": "214"})
+        self.log_in("T01")
+        self.assertEqual(self.get("/auth/me").json(), {
+            "user_id": "T01", "role": "technician", "name": "Technician 01", "email": "t01@example.test",
+            "building_id": None, "room_number": None})
+
+    def test_buildings(self):
+        for user_id in ("S01", "T01", "A01"):
+            with self.subTest(user_id=user_id):
+                self.log_in(user_id)
+                body = self.get("/buildings").json()
+                self.assertEqual(set(body), {"items"})
+                self.assertEqual([item["building_id"] for item in body["items"]],
+                                 [f"H{number:02d}" for number in range(1, 11)])
+                self.assertEqual(body["items"][1],
+                                 {"building_id": "H02", "name": "Chandrashekhar Azad", "kind": "hostel"})
 
     # Submitting
 

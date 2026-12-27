@@ -371,7 +371,7 @@ Outside the graph:
 | API | Complaint | `get_complaint(complaint_id)` | In repo |
 | Follow-up worker | Complaint | `claim_follow_up(complaint_id)` and `save_follow_up(complaint_id, follow_up_claim_id, follow_up_events)`. A short claim blocks status changes during a check. | In repo |
 | Follow-up worker | Notification | `create_in_app_notification` with `reminder` or `escalation` | In repo |
-| API, when a job is done | Scheduling | `complete_appointment(reservation_id)` | Proposed, to be confirmed by Krishna |
+| API, when a job is done | Scheduling | `complete_appointment(reservation_id)` | In repo, to be confirmed by Krishna |
 
 If the Knowledge Base is down, `investigate` continues with no guidelines. They help, but
 they are not essential.
@@ -381,9 +381,9 @@ they are not essential.
 1. **Connect the two empty functions.** `read_admin_approval()` and
    `read_confirmed_assignment()` return `None` today, so no booking can be confirmed yet.
    They should read the approvals and assignments tables.
-2. **Finish old bookings.** `get_active_reservation` returns a confirmed booking forever. A
-   reopened complaint would find its old appointment and never get a new one. That is why
-   `complete_appointment` is needed.
+2. **Finish old bookings.** `get_active_reservation` returns a confirmed booking until
+   `complete_appointment` closes it. The status endpoint must call it when a job is done, or a
+   reopened complaint finds its old appointment and never gets a new one.
 
 ## 10. Build order
 

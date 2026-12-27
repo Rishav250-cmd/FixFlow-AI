@@ -5,7 +5,7 @@ The API between the frontend and the agents. The full agreement is in
 
 | Built | Not built yet |
 | --- | --- |
-| `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links | Login and every other endpoint in the contract |
+| `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links | Login and every other endpoint in the contract |
 
 ## Run it
 

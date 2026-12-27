@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-Login, most API endpoints and the second half of the agent graph are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the frontend shell.
+Login, most API endpoints and the second half of the agent graph are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the student pages.
 
 ### Prerequisites
 
@@ -268,13 +268,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The student complaint form works in demo mode: it uses made-up answers from `src/mockApi.js` and sends nothing. The form cannot use the real API yet, because it also needs `GET /auth/me` and `GET /buildings`. Once they exist, set the API's address in `frontend/.env.local`:
+Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Without an API address, the pages run in demo mode: they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
 
 ```
 VITE_API_URL=http://localhost:8080/api/v1
 ```
 
-The API already allows requests from `http://localhost:5173` (CORS).
+Open the frontend at `http://localhost:5173`, not `127.0.0.1`, because the API allows only that address (CORS).
 
 ## Environment variables
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createComplaint, getBuildings, getMe, isMock } from './api.js'
+import { createComplaint, getBuildings, getMe } from './api.js'
 import { MAX_DESCRIPTION, MAX_PHOTOS, PHOTO_TYPES, findProblems, photoProblem, toFormData } from './complaint.js'
 
 const EMPTY = { description: '', building_id: '', room_number: '', date: '', from: '', to: '' }
@@ -28,7 +28,7 @@ function Photo({ file, onRemove, disabled }) {
   )
 }
 
-export default function ComplaintForm({ onBack }) {
+export default function ComplaintForm() {
   const [form, setForm] = useState(EMPTY)
   const [photos, setPhotos] = useState([])
   const [buildings, setBuildings] = useState([])
@@ -102,30 +102,22 @@ export default function ComplaintForm({ onBack }) {
     'aria-describedby': problems[problem] ? `${problem}-problem` : undefined,
   })
 
-  const demoNote = isMock && (
-    <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      Demo mode: the API is not connected yet, so nothing is sent or saved.
-    </p>
-  )
-
   if (sent) {
     return (
       <section>
         <h1 className="text-3xl font-bold">Complaint registered</h1>
-        {demoNote}
         <p className="mt-4" role="status">
           Your complaint number is <strong>{sent.complaint_id}</strong>. We are now working out who should fix it.
         </p>
-        <button type="button" onClick={onBack} className={`mt-6 ${BUTTON}`}>Done</button>
+        <a href={`#/complaints/${sent.complaint_id}`} className={`mt-6 inline-block ${BUTTON}`}>See this complaint</a>
       </section>
     )
   }
 
   return (
     <section>
-      <button type="button" onClick={onBack} className="text-sm underline">Back</button>
+      <a href="#/complaints" className="text-sm underline">My complaints</a>
       <h1 className="mt-2 text-3xl font-bold">Report a problem</h1>
-      {demoNote}
 
       <form ref={formRef} onSubmit={send} noValidate className="mt-6 space-y-6">
         <div>

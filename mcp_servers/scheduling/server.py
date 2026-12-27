@@ -163,7 +163,20 @@ def cancel_reservation(reservation_id: str) -> dict:
         row = find_reservation(db, reservation_id)
         if row["status"] == "confirmed":
             raise ValueError("Cannot release a confirmed appointment")
+        if row["status"] == "completed":
+            raise ValueError("Cannot release a completed appointment")
         db.execute("UPDATE reservations SET status = 'cancelled' WHERE id = ?", (reservation_id,))
+        return reservation(find_reservation(db, reservation_id))
+
+
+@mcp.tool()
+def complete_appointment(reservation_id: str) -> dict:
+    """Mark a confirmed appointment as completed when the job is done. Repeating it is harmless."""
+    with calendar(write=True) as db:
+        row = find_reservation(db, reservation_id)
+        if row["status"] not in ("confirmed", "completed"):
+            raise ValueError("Only a confirmed appointment can be completed")
+        db.execute("UPDATE reservations SET status = 'completed' WHERE id = ?", (reservation_id,))
         return reservation(find_reservation(db, reservation_id))
 
 

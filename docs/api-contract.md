@@ -1,8 +1,8 @@
 # API contract
 
 This is the agreement between the React frontend and the FastAPI backend. Built so far:
-`POST /complaints`, `GET /complaints` and `GET /complaints/{complaint_id}`, see
-[backend/api](../backend/api/README.md). The rest is still a design. Field names match
+`GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints` and
+`GET /complaints/{complaint_id}`, see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
 [graph-design.md](graph-design.md) and [database.sql](database.sql).
 
 ## 1. Basics
