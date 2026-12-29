@@ -1,0 +1,153 @@
+
+[
+  {
+    "id": 1,
+    "description": "Water is leaking continuously from the bathroom tap.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 2,
+    "description": "The lights in the hostel corridor are not working.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 3,
+    "description": "The classroom floor tiles are broken.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 4,
+    "description": "The hostel common room has not been cleaned.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 5,
+    "description": "WiFi is not connecting in the hostel.",
+    "expected_category": "Network and IT"
+  },
+  {
+    "id": 6,
+    "description": "The washroom drainage pipe is blocked.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 7,
+    "description": "There is a short circuit in the corridor switchboard.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 8,
+    "description": "A crack has appeared in the hostel wall.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 9,
+    "description": "Garbage bins have not been emptied for several days.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 10,
+    "description": "The computer lab internet connection is down.",
+    "expected_category": "Network and IT"
+  },
+  {
+    "id": 11,
+    "description": "The shower is not getting any water.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 12,
+    "description": "The ceiling fan is making a strange noise and not rotating.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 13,
+    "description": "The staircase railing is damaged.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 14,
+    "description": "The hostel dining hall tables are dirty.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 15,
+    "description": "Unable to access the college portal.",
+    "expected_category": "Network and IT"
+  },
+  {
+    "id": 16,
+    "description": "Water is overflowing from the washroom drain.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 17,
+    "description": "The electrical socket in my room is sparking.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 18,
+    "description": "The hostel window glass is broken.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 19,
+    "description": "The corridor has not been swept.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 20,
+    "description": "The campus network is extremely slow.",
+    "expected_category": "Network and IT"
+  },
+  {
+    "id": 21,
+    "description": "The toilet flush is not working.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 22,
+    "description": "There is no electricity in my hostel room.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 23,
+    "description": "The hostel door hinge is broken.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 24,
+    "description": "The washroom has not been cleaned properly.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 25,
+    "description": "The WiFi router is not working.",
+    "expected_category": "Network and IT"
+  },
+  {
+    "id": 26,
+    "description": "Water is dripping from the ceiling pipe.",
+    "expected_category": "Plumbing"
+  },
+  {
+    "id": 27,
+    "description": "The tube light in the laboratory is flickering.",
+    "expected_category": "Electrical"
+  },
+  {
+    "id": 28,
+    "description": "The hostel boundary wall needs repair.",
+    "expected_category": "Civil"
+  },
+  {
+    "id": 29,
+    "description": "There is a foul smell because the garbage has not been collected.",
+    "expected_category": "Housekeeping"
+  },
+  {
+    "id": 30,
+    "description": "The computer lab computers cannot connect to the network.",
+    "expected_category": "Network and IT"
+  }
+]
