@@ -1,6 +1,6 @@
 import unittest
 
-from backend.agents.routing import REPAIR_MINUTES, route
+from backend.agents.routing import REPAIR_MINUTES, escalate_priority, route
 from mcp_servers.directory.server import list_departments
 from tests.test_analysis_agent import scripted
 
@@ -88,6 +88,18 @@ class TestRoutingAgent(unittest.IsolatedAsyncioTestCase):
             with self.subTest(broken=broken), self.assertRaises(ConnectionError):
                 self.call = call
                 await self.run_agent(answer("D01"))
+
+    def test_recurring_low_priority_becomes_medium(self):
+        self.assertEqual(escalate_priority("low", 5), "medium")
+
+    def test_recurring_medium_priority_becomes_high(self):
+        self.assertEqual(escalate_priority("medium", 5), "high")
+
+    def test_high_priority_never_exceeds_high(self):
+        self.assertEqual(escalate_priority("high", 10), "high")
+
+    def test_priority_does_not_change_below_five_recurring_complaints(self):
+        self.assertEqual(escalate_priority("low", 4), "low")
 
 
 if __name__ == "__main__":
