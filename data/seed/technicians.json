@@ -1,0 +1,18 @@
+
+[
+  {"technician_id":"T01","name":"Technician 01","department_id":"D01","specialization":"Electrical","availability":"available"},
+  {"technician_id":"T02","name":"Technician 02","department_id":"D01","specialization":"Electrical","availability":"available"},
+  {"technician_id":"T03","name":"Technician 03","department_id":"D01","specialization":"Electrical","availability":"busy"},
+  {"technician_id":"T04","name":"Technician 04","department_id":"D02","specialization":"Plumbing","availability":"available"},
+  {"technician_id":"T05","name":"Technician 05","department_id":"D02","specialization":"Plumbing","availability":"available"},
+  {"technician_id":"T06","name":"Technician 06","department_id":"D02","specialization":"Plumbing","availability":"busy"},
+  {"technician_id":"T07","name":"Technician 07","department_id":"D03","specialization":"Civil","availability":"available"},
+  {"technician_id":"T08","name":"Technician 08","department_id":"D03","specialization":"Civil","availability":"available"},
+  {"technician_id":"T09","name":"Technician 09","department_id":"D03","specialization":"Civil","availability":"busy"},
+  {"technician_id":"T10","name":"Technician 10","department_id":"D04","specialization":"Housekeeping","availability":"available"},
+  {"technician_id":"T11","name":"Technician 11","department_id":"D04","specialization":"Housekeeping","availability":"available"},
+  {"technician_id":"T12","name":"Technician 12","department_id":"D04","specialization":"Housekeeping","availability":"busy"},
+  {"technician_id":"T13","name":"Technician 13","department_id":"D05","specialization":"Network and IT","availability":"available"},
+  {"technician_id":"T14","name":"Technician 14","department_id":"D05","specialization":"Network and IT","availability":"busy"},
+  {"technician_id":"T15","name":"Technician 15","department_id":"D06","specialization":"Hostel Administration","availability":"available"}
+]
