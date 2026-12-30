@@ -5,26 +5,56 @@ import { ApiError } from './ApiError.js'
 import * as mock from './mockApi.js'
 
 const API_URL = import.meta.env.VITE_API_URL
+const TOKEN = 'access_token' // its name in the browser's storage
 
 export const isMock = !API_URL
 
+export const isLoggedIn = () => isMock || Boolean(localStorage.getItem(TOKEN))
+
+// App uses this to show the login page as soon as the token is gone.
+let onLogout = () => {}
+export const whenLoggedOut = (action) => { onLogout = action }
+
+/** The server keeps no session, so forgetting the token is enough. */
+export function logOut() {
+  localStorage.removeItem(TOKEN)
+  onLogout()
+}
+
+/** Calls onChange when another tab logs in or out. Returns a function that stops it. */
+export function watchOtherTabs(onChange) {
+  const check = (event) => (event.key === TOKEN || event.key === null) && onChange()
+  window.addEventListener('storage', check)
+  return () => window.removeEventListener('storage', check)
+}
+
 async function request(path, options = {}) {
-  // The login screen will store the token here once it exists.
-  const token = localStorage.getItem('access_token')
+  const token = localStorage.getItem(TOKEN)
   let response
   try {
     response = await fetch(API_URL + path, {
       ...options,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: { ...options.headers, ...(token && { Authorization: `Bearer ${token}` }) },
     })
   } catch {
     throw new ApiError({ code: 'offline', message: 'FixFlow cannot be reached. Please try again.' })
   }
   const body = await response.json().catch(() => null)
   if (!response.ok) {
+    // The token has expired. A late answer to an old token must not end a newer login.
+    if (body?.error?.code === 'not_logged_in' && token === localStorage.getItem(TOKEN)) logOut()
     throw new ApiError(body?.error ?? { code: 'server_error', message: 'Something went wrong. Please try again.' })
   }
   return body
+}
+
+/** Logs in, keeps the token and returns the user. */
+export async function logIn(email, password) {
+  const answer = await request('/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
+  })
+  localStorage.setItem(TOKEN, answer.access_token)
+  return answer.user
 }
 
 export const getMe = () => (isMock ? mock.getMe() : request('/auth/me'))

@@ -22,7 +22,9 @@ from PIL.PngImagePlugin import PngInfo
 
 from backend.agents.scheduling import ToolError
 from backend.api import complaints, photos, runs
+from backend.api.auth import hash_password
 from backend.api.main import app
+from backend.api.set_test_passwords import set_passwords
 from backend.orchestrator.graph import build_graph
 from mcp_servers.complaint import server
 from tests.database import needs_database, temporary_database
@@ -36,6 +38,7 @@ LIST_FIELDS = {"complaint_id", "description", "summary", "category", "priority",
                "created_at"}
 DETAIL_FIELDS = LIST_FIELDS | {"student_window", "department", "photos", "duplicate_of", "resolution_note",
                                "resolved_at", "rating", "feedback", "cycle_id", "admin"}
+PASSWORD = "only-for-tests"
 FORM = {"description": "Fan is noisy", "building_id": "H02", "room_number": "214"}
 CORNERS = {(10, 10): (255, 0, 0), (50, 10): (0, 255, 0), (10, 30): (0, 0, 255), (50, 30): (255, 255, 255)}
 # How a camera would store an upright picture for each value of the orientation note.
@@ -90,8 +93,12 @@ class TestComplaintApi(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.url = temporary_database(cls)
+        cls.tokens = {}
         cls.photo_dir = cls.enterClassContext(tempfile.TemporaryDirectory())
-        cls.enterClassContext(patch.dict(os.environ, {"FIXFLOW_PHOTO_DIR": cls.photo_dir}))
+        cls.enterClassContext(patch.dict(os.environ, {"FIXFLOW_PHOTO_DIR": cls.photo_dir,
+                                                        "AUTH_SECRET": "only-for-tests-" + "x" * 32}))
+        with psycopg.connect(cls.url) as db:
+            db.execute("UPDATE users SET password_hash = %s", (hash_password(PASSWORD),))
         cls.enterClassContext(patch.object(complaints, "call_tool", call_tool))
 
     def setUp(self):
@@ -100,13 +107,23 @@ class TestComplaintApi(unittest.TestCase):
         with psycopg.connect(self.url) as db:
             db.execute("UPDATE complaints SET status = 'resolved', resolution = 'repaired', resolved_at = now() "
                        "WHERE status <> 'resolved'")
-        self.client = TestClient(app, base_url="http://127.0.0.1:8080", client=("127.0.0.1", 50000))
+            db.execute("DELETE FROM reservations")
+            db.execute("DELETE FROM approvals")
+        self.client = TestClient(app, base_url="http://127.0.0.1:8080")
         self.log_in("S01")
         self.campus = Campus()  # stands in for the other servers
         self.answers()
 
+    def send_login(self, email, password=PASSWORD):
+        return self.client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
     def log_in(self, user_id):
-        self.enterContext(patch.dict(os.environ, {"FIXFLOW_DEV_USER": user_id}))
+        """Log in as in the real app, once per user, because a password check is slow on purpose."""
+        if user_id not in self.tokens:
+            response = self.send_login(f"{user_id.lower()}@example.test")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.tokens[user_id] = response.json()["access_token"]
+        self.client.headers["Authorization"] = f"Bearer {self.tokens[user_id]}"
 
     def answers(self, *answers):
         """Prepare what the LLM says. Without an answer the graph fails."""
@@ -157,29 +174,127 @@ class TestComplaintApi(unittest.TestCase):
         else:
             self.assertEqual(set(body["error"]["fields"]), fields)
 
-    # The temporary user
+    # Login and roles
 
-    def test_the_temporary_user_is_off_by_default(self):
-        for value in (None, "", "S99"):
-            with self.subTest(value=value), patch.dict(os.environ):
-                os.environ.pop("FIXFLOW_DEV_USER")
-                if value is not None:
-                    os.environ["FIXFLOW_DEV_USER"] = value
-                for path in ("/complaints", "/complaints/CF-1001", "/auth/me", "/buildings"):
-                    self.assert_error(self.get(path), 401, "not_logged_in")
-                self.assert_error(self.post(), 401, "not_logged_in")
+    def test_login_returns_the_contract_shape(self):
+        for email in ("s01@example.test", " S01@Example.Test "):
+            with self.subTest(email=email):
+                body = self.send_login(email).json()
+                self.assertEqual(set(body), {"access_token", "token_type", "expires_in", "user"})
+                self.assertEqual((body["token_type"], body["expires_in"]), ("bearer", 28800))
+                self.assertEqual(body["user"], self.get("/auth/me").json())
+                self.assertNotIn("hash", json.dumps(body))
 
-    def test_the_temporary_user_works_only_on_this_computer(self):
-        other = TestClient(app, base_url="http://127.0.0.1:8080", client=("192.168.1.20", 50000))
-        self.assert_error(other.get("/api/v1/complaints"), 401, "not_logged_in")
-        for headers in ({"Host": "fixflow.example"}, {"X-Forwarded-For": "192.168.1.20"}):
+    def test_a_wrong_login_never_says_what_is_wrong(self):
+        self.sql("UPDATE users SET is_active = false WHERE user_id = 'S04'")
+        self.sql("UPDATE users SET password_hash = NULL WHERE user_id = 'S05'")
+        answers = []
+        for email, password in (("s01@example.test", "wrong"), ("s01@example.test", PASSWORD.upper()),
+                                ("nobody@example.test", PASSWORD), ("' OR 1=1 --", PASSWORD),
+                                ("s01@example.test\0x", PASSWORD), ("s04@example.test", PASSWORD),
+                                ("s05@example.test", PASSWORD)):
+            with self.subTest(email=email, password=password):
+                response = self.send_login(email, password)
+                self.assert_error(response, 401, "wrong_login")
+                answers.append(response.text)
+        self.assertEqual(len(set(answers)), 1)
+
+    def test_an_incomplete_login_names_the_fields(self):
+        for body, fields in (({}, {"email", "password"}), ({"email": "s01@example.test"}, {"password"}),
+                             ({"email": "", "password": "x" * 201}, {"email", "password"})):
+            with self.subTest(body=body):
+                self.assert_error(self.client.post("/api/v1/auth/login", json=body), 422, "invalid_input", fields)
+
+    def test_every_page_needs_a_login(self):
+        self.client.headers.pop("Authorization")
+        for headers in ({}, {"Authorization": "Bearer made.up.token"}, {"X-User": "A01"}):
             with self.subTest(headers=headers):
-                self.assert_error(self.client.get("/api/v1/complaints", headers=headers), 401, "not_logged_in")
+                for path in ("/complaints", "/complaints/CF-1001", "/auth/me", "/buildings", "/approvals"):
+                    self.assert_error(self.client.get(f"/api/v1{path}", headers=headers), 401, "not_logged_in")
+                for path in ("/complaints", "/approvals/x/decision"):
+                    self.assert_error(self.client.post(f"/api/v1{path}", data=FORM, headers=headers),
+                                      401, "not_logged_in")
 
-    def test_an_inactive_user_is_refused(self):
-        self.sql("UPDATE users SET is_active = false WHERE user_id = 'S03'")
+    def test_the_old_temporary_user_is_gone(self):
+        self.client.headers.pop("Authorization")
+        with patch.dict(os.environ, {"FIXFLOW_DEV_USER": "A01"}):
+            self.assert_error(self.get("/complaints"), 401, "not_logged_in")
+
+    def test_an_account_that_is_switched_off_loses_access_at_once(self):
         self.log_in("S03")
+        self.sql("UPDATE users SET is_active = false WHERE user_id = 'S03'")
         self.assert_error(self.get("/complaints"), 401, "not_logged_in")
+
+    def test_the_api_does_not_start_without_a_secret(self):
+        with patch.dict(os.environ, {"AUTH_SECRET": ""}), self.assertRaisesRegex(RuntimeError, "AUTH_SECRET"):
+            with self.client:
+                pass
+
+    def test_test_passwords_are_only_for_synthetic_accounts(self):
+        self.sql("INSERT INTO users (user_id, role, name, email) VALUES ('X01', 'admin', 'Real', 'real@campus.edu')")
+        self.addCleanup(self.sql, "DELETE FROM users WHERE user_id = 'X01'")
+        old = dict(self.sql("SELECT user_id, password_hash FROM users"))
+        self.addCleanup(self.sql, "UPDATE users SET password_hash = %s WHERE user_id <> 'X01'", old["S01"])
+        changed = set_passwords(self.url, "another password")
+        self.assertEqual(len(changed), 27)
+        new = dict(self.sql("SELECT user_id, password_hash FROM users"))
+        self.assertEqual({user for user in new if new[user] != old[user]}, set(changed))
+        self.assertIsNone(new["X01"])
+        self.assertEqual(self.send_login("t01@example.test", "another password").status_code, 200)
+        with self.assertRaises(SystemExit):
+            set_passwords(self.url, "short")
+
+    # Approvals
+
+    def add_approval(self, complaint_id, name, kind="approval"):
+        return str(self.sql("INSERT INTO approvals (complaint_id, cycle_id, interrupt_id, kind, proposal) "
+                            "VALUES (%s, '1', %s, %s, '{\"type\": \"test\"}') RETURNING approval_id",
+                            complaint_id, name, kind)[0][0])
+
+    def test_only_admins_can_use_the_approval_routes(self):
+        approval_id = self.add_approval("CF-1001", "roles")
+        decision = f"/api/v1/approvals/{approval_id}/decision"
+        for user_id in ("S01", "T01"):
+            with self.subTest(user_id=user_id):
+                self.log_in(user_id)
+                self.assert_error(self.get("/approvals"), 403, "not_allowed")
+                self.assert_error(self.client.post(decision, json={"action": "approve"}), 403, "not_allowed")
+                self.assert_error(self.client.post("/api/v1/approvals/x/decision"), 403, "not_allowed")
+        self.log_in("A01")
+        self.assertEqual(self.get("/approvals").json()["total"], 1)
+        self.assert_error(self.client.post("/api/v1/approvals/x/decision"), 404, "not_found")
+        # Saving a decision is not built yet. It must say so and change nothing.
+        self.assert_error(self.client.post(decision, json={"action": "approve"}), 409, "wrong_state")
+        self.assertEqual(self.sql("SELECT action, decided_at FROM approvals"), [(None, None)])
+
+    def test_the_approval_queue(self):
+        self.log_in("A01")
+        self.assertEqual(self.get("/approvals").json(), {"items": [], "page": 1, "page_size": 20, "total": 0})
+        ids = {}
+        for name, complaint_id, priority, emergency in (("low", "CF-1001", "low", False), ("high", "CF-1002", "high", False),
+                                                        ("urgent", "CF-1003", "low", True)):
+            self.sql("UPDATE complaints SET priority = %s, is_emergency = %s WHERE complaint_id = %s",
+                     priority, emergency, complaint_id)
+            ids[name] = self.add_approval(complaint_id, name)
+        ids["review"] = self.add_approval("CF-1004", "review", "admin_review")
+        self.sql("UPDATE complaints SET priority = NULL, is_emergency = false WHERE complaint_id = 'CF-1004'")
+        body = self.get("/approvals").json()
+        self.assertEqual([item["approval_id"] for item in body["items"]],
+                         [ids[name] for name in ("urgent", "high", "low", "review")])
+        self.assertEqual(set(body["items"][0]), {
+            "approval_id", "kind", "complaint_id", "description", "building_name", "room_number", "is_emergency",
+            "priority", "waiting_since", "proposal", "decision"})
+        self.assertEqual((body["items"][0]["proposal"], body["items"][0]["decision"]), ({"type": "test"}, None))
+        self.assertEqual([item["approval_id"] for item in self.get("/approvals", kind="admin_review").json()["items"]],
+                         [ids["review"]])
+        self.sql("UPDATE approvals SET action = 'reject', reason = 'No', decided_by = 'A01', decided_at = now() "
+                 "WHERE approval_id::text = %s", ids["low"])
+        self.assertEqual(self.get("/approvals").json()["total"], 3)
+        (decided,) = self.get("/approvals", state="decided").json()["items"]
+        self.assertEqual(set(decided["decision"]), {"action", "decided_by", "decided_at", "technician_id", "start",
+                                                    "end", "values", "reason"})
+        self.assertEqual((decided["decision"]["action"], decided["decision"]["decided_by"]), ("reject", "A01"))
+        self.assert_error(self.get("/approvals", state="x"), 422, "invalid_input", {"state"})
 
     # The user and the building list, for the form
 

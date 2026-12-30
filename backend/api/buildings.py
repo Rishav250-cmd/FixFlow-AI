@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from mcp_servers.complaint.store import database
 
-from .dev_user import CurrentUser
+from .auth import CurrentUser
 
 
 router = APIRouter()

@@ -68,7 +68,8 @@ def build_sql():
     check_rooms(complaints, hostels)
     department_ids = {row["name"]: row["department_id"] for row in departments}
 
-    # Every technician is also a user. No seed user has a password, so nobody can log in yet.
+    # Every technician is also a user. Nobody can log in until
+    # backend/api/set_test_passwords.py gives these accounts a password.
     users = read("users.json") + [
         {"user_id": row["technician_id"], "role": "technician", "name": row["name"],
          "email": row["technician_id"].lower() + "@example.test", "building_id": None, "room_number": None}

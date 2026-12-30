@@ -17,6 +17,9 @@ const STAGE = {
 /** What the agents are doing now. After the complaint is assigned, the status says enough. */
 export const progress = ({ status, workflow_stage }) => (status === 'registered' ? STAGE[workflow_stage] : undefined)
 
+/** The title of the complaint list. The API decides which complaints each role gets. */
+export const LIST_TITLE = { student: 'My complaints', technician: 'My jobs', admin: 'All complaints' }
+
 export const RESOLUTION = { repaired: 'Repaired', rejected: 'Rejected' }
 
 export const LEVEL = { low: 'Low', medium: 'Medium', high: 'High' }

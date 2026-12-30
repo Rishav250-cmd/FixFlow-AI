@@ -13,7 +13,7 @@ from data.seed.room_rules import is_valid_room
 from mcp_servers.complaint.store import as_json, database
 
 from . import photos as photo_storage
-from .dev_user import CurrentStudent, CurrentUser
+from .auth import CurrentStudent, CurrentUser
 from .errors import ApiError, invalid_input
 from .runs import run_graph, save_failed
 

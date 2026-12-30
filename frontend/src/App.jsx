@@ -1,40 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ComplaintDetail from './ComplaintDetail.jsx'
 import ComplaintForm from './ComplaintForm.jsx'
 import ComplaintList from './ComplaintList.jsx'
-import { isMock } from './api.js'
+import Login from './Login.jsx'
+import { getMe, isLoggedIn, isMock, logOut, watchOtherTabs, whenLoggedOut } from './api.js'
+import { LIST_TITLE } from './labels.js'
+import { BUTTON, Failure, QUIET_BUTTON } from './ui.jsx'
 
-const screens = [
-  { name: 'Student', purpose: 'Report a problem and track its progress', ready: true },
-  { name: 'Technician', purpose: 'See assigned jobs and mark them done' },
-  { name: 'Admin', purpose: 'Approve assignments and monitor complaints' },
-]
+const PURPOSE = {
+  student: 'Report a problem and track its progress.',
+  technician: 'See the jobs assigned to you. Marking a job as done is not built yet.',
+  admin: 'See every complaint. Approving assignments is not built yet.',
+}
 
-function Home() {
+function Home({ role }) {
   return (
     <>
       <h1 className="text-4xl font-bold">FixFlow</h1>
       <p className="mt-2 text-lg text-slate-600">From complaint to fix, without the follow-ups.</p>
-
-      <ul className="mt-10 grid gap-4 sm:grid-cols-3">
-        {screens.map((screen) => (
-          <li key={screen.name} className="rounded-lg border border-slate-200 p-5">
-            <h2 className="font-semibold">{screen.name}</h2>
-            <p className="mt-1 text-sm text-slate-600">{screen.purpose}</p>
-            {screen.ready ? (
-              <div className="mt-4 flex flex-col items-start gap-3 text-sm font-medium">
-                <a href="#/report" className="rounded-md bg-slate-900 px-3 py-2 text-white hover:bg-slate-700">
-                  Report a problem
-                </a>
-                <a href="#/complaints" className="underline">My complaints</a>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-slate-500">Not built yet</p>
-            )}
-          </li>
-        ))}
-      </ul>
+      <p className="mt-8">{PURPOSE[role]}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {role === 'student' && <a href="#/report" className={BUTTON}>Report a problem</a>}
+        <a href="#/complaints" className="font-medium underline">{LIST_TITLE[role]}</a>
+      </div>
     </>
+  )
+}
+
+function StudentsOnly() {
+  return (
+    <section>
+      <a href="#/" className="text-sm underline">Home</a>
+      <h1 className="mt-2 text-3xl font-bold">Only students can report a problem</h1>
+      <p className="mt-4">Log in with a student account to send a complaint.</p>
+    </section>
   )
 }
 
@@ -52,16 +51,54 @@ function useAddress() {
   return address
 }
 
-export default function App() {
+/** Who is logged in. With a token but without a user, the account is still loading or that failed. */
+function useLogin() {
+  const [login, setLogin] = useState({ hasToken: isLoggedIn(), user: null, failure: '' })
+
+  const check = useCallback(() => {
+    const hasToken = isLoggedIn()
+    setLogin({ hasToken, user: null, failure: '' })
+    if (!hasToken) return
+    getMe()
+      .then((user) => setLogin({ hasToken, user, failure: '' }))
+      // An expired token was already removed by api.js, which called check again.
+      .catch((error) => isLoggedIn() && setLogin({ hasToken, user: null, failure: error.message }))
+  }, [])
+
+  useEffect(() => {
+    whenLoggedOut(check)
+    check()
+    return watchOtherTabs(check)
+  }, [check])
+
+  return { ...login, check, enter: (user) => setLogin({ hasToken: true, user, failure: '' }) }
+}
+
+/** Everything after the login. It starts again for each user, so nothing of the last one is left. */
+function Pages({ user }) {
   const address = useAddress()
   const [page, setPage] = useState(1)
   const id = address.match(/^#\/complaints\/([\w-]+)$/)?.[1]
 
   // The keys start each page and each complaint empty, so old data never shows under a new title.
-  let screen = <Home />
-  if (address === '#/report') screen = <ComplaintForm />
-  if (address === '#/complaints') screen = <ComplaintList key={page} page={page} onPage={setPage} />
-  if (id) screen = <ComplaintDetail key={id} id={id} />
+  if (address === '#/report') return user.role === 'student' ? <ComplaintForm user={user} /> : <StudentsOnly />
+  if (address === '#/complaints') return <ComplaintList key={page} role={user.role} page={page} onPage={setPage} />
+  if (id) return <ComplaintDetail key={id} id={id} role={user.role} />
+  return <Home role={user.role} />
+}
+
+export default function App() {
+  const { hasToken, user, failure, check, enter } = useLogin()
+
+  const leave = () => {
+    window.location.hash = '#/' // the next person should not land on this person's page
+    logOut()
+  }
+
+  let screen = <p role="status" className="text-slate-600">Loading…</p>
+  if (user) screen = <Pages key={user.user_id} user={user} />
+  else if (!hasToken) screen = <Login onLogin={enter} />
+  else if (failure) screen = <Failure message={failure} onRetry={check} />
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 py-10 text-slate-900">
@@ -69,6 +106,12 @@ export default function App() {
         <p className="mb-6 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Demo mode: the API is not connected, so you see made-up complaints and nothing is sent or saved.
         </p>
+      )}
+      {!isMock && (user || failure) && (
+        <header className="mb-8 flex flex-wrap items-center justify-end gap-3 text-sm">
+          {user && <span>{user.name} ({user.role})</span>}
+          <button type="button" onClick={leave} className={QUIET_BUTTON}>Log out</button>
+        </header>
       )}
       {screen}
     </main>

@@ -11,8 +11,8 @@ from mcp_servers.complaint.store import ServiceUnavailable
 
 log = logging.getLogger(__name__)
 MAX_BODY = 16 * 1024 * 1024  # three photos of 5 MB, plus the text
-STATUS = {"not_logged_in": 401, "not_allowed": 403, "not_found": 404, "photo_too_large": 413,
-          "photo_type": 415, "invalid_input": 422, "server_error": 500, "service_down": 503}
+STATUS = {"wrong_login": 401, "not_logged_in": 401, "not_allowed": 403, "not_found": 404, "wrong_state": 409,
+          "photo_too_large": 413, "photo_type": 415, "invalid_input": 422, "server_error": 500, "service_down": 503}
 
 
 class ApiError(Exception):

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import hostels from '../../data/seed/hostels.json'
 import contract from '../../docs/api-contract.md?raw'
 
 // The pages run as in the real app. Only fetch is replaced, so api.js is tested too.
@@ -11,16 +12,22 @@ const { default: App } = await import('../src/App.jsx')
 const examples = [...contract.split('### `GET /complaints`\n')[1].matchAll(/```json\n([\s\S]*?)```/g)]
 const ITEM = JSON.parse(examples[0][1]).items[0]
 const DETAIL = { ...ITEM, ...JSON.parse(examples[1][1]) }
+const LOGIN = JSON.parse(contract.split('### `POST /auth/login`\n')[1].match(/Response `200`:\n\n```json\n([\s\S]*?)```/)[1])
+const STUDENT = LOGIN.user
+const ADMIN = { ...STUDENT, user_id: 'A01', role: 'admin', name: 'Admin 01', building_id: null, room_number: null }
 const NEW = { ...DETAIL, summary: null, category: null, priority: null, workflow_stage: 'analysing', department: null,
   appointment: null, photos: [], room_number: null, student_window: null }
 
 let answers
 const calls = () => fetch.mock.calls.map(([url]) => url.replace('http://api.test/api/v1', ''))
 const list = (items, total = items.length) => ({ items, page: 1, page_size: 10, total })
+const failed = (status, code, message) => ({ status, error: { code, message, fields: null } })
+const expired = failed(401, 'not_logged_in', 'Please log in.')
 const notFound = { status: 404, error: { code: 'not_found', message: 'This complaint does not exist.', fields: null } }
 
 beforeEach(() => {
-  answers = {}
+  localStorage.setItem('access_token', 'saved-token')
+  answers = { '/auth/me': STUDENT }
   window.scrollTo = () => {}
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     const answer = answers[url.replace('http://api.test/api/v1', '')]
@@ -48,7 +55,7 @@ const row = (label) => screen.queryByText(label, { selector: 'dt' })?.nextSiblin
 test('the home page links to the list', async () => {
   answers['/complaints?page=1&page_size=10'] = list([ITEM])
   open('#/')
-  await follow(screen.getByRole('link', { name: 'My complaints' }))
+  await follow(await screen.findByRole('link', { name: 'My complaints' }))
   expect(await screen.findByRole('heading', { name: 'My complaints' })).toBeTruthy()
 })
 
@@ -190,8 +197,137 @@ test('parts without an endpoint are not offered', async () => {
   answers['/complaints/CF-1201'] = { ...DETAIL, status: 'resolved', resolution: 'repaired', resolved_at: DETAIL.created_at }
   open('#/complaints/CF-1201')
   await screen.findByText('Result')
-  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Refresh'])
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Log out', 'Refresh'])
   expect(document.body.textContent).not.toMatch(/rating|not fixed|undo|notification/i)
+})
+
+// Login and roles
+
+const logIn = (email, password) => {
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+}
+
+const tokens = () => fetch.mock.calls.map(([, options]) => options.headers.Authorization)
+
+test('without a login only the login page is shown, and then the page that was asked for', async () => {
+  localStorage.clear()
+  open('#/complaints')
+  expect(screen.getByRole('heading', { name: 'FixFlow' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull()
+  expect(calls()).toEqual([])
+
+  answers['/auth/login'] = LOGIN
+  answers['/complaints?page=1&page_size=10'] = list([ITEM])
+  logIn(' s01@example.test ', 'secret password')
+  expect(await screen.findByRole('heading', { name: 'My complaints' })).toBeTruthy()
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByText('Student 01 (student)')).toBeTruthy()
+  const [, options] = fetch.mock.calls[0]
+  expect(options).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } })
+  expect(JSON.parse(options.body)).toEqual({ email: 's01@example.test', password: 'secret password' })
+  expect(tokens()).toEqual([undefined, `Bearer ${LOGIN.access_token}`])
+})
+
+test('a wrong password shows the message and keeps nothing', async () => {
+  localStorage.clear()
+  answers['/auth/login'] = failed(401, 'wrong_login', 'The email or password is wrong.')
+  open('#/')
+  logIn('s01@example.test', 'wrong')
+  expect((await screen.findByRole('alert')).textContent).toBe('The email or password is wrong.')
+  expect(screen.getByLabelText('Email').value).toBe('s01@example.test')
+  expect(screen.getByLabelText('Password').value).toBe('')
+  expect(localStorage.getItem('access_token')).toBeNull()
+})
+
+test('an empty login is not sent', () => {
+  localStorage.clear()
+  open('#/')
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+  expect(screen.getByRole('alert').textContent).toMatch('enter your email and password')
+  expect(calls()).toEqual([])
+})
+
+test('an expired login leads back to the login page', async () => {
+  answers['/auth/me'] = expired
+  open('#/complaints')
+  expect(await screen.findByLabelText('Password')).toBeTruthy()
+  expect(localStorage.getItem('access_token')).toBeNull()
+  cleanup()
+
+  // The same when it expires while the student is reading.
+  localStorage.setItem('access_token', 'saved-token')
+  answers['/auth/me'] = STUDENT
+  answers['/complaints/CF-1201'] = DETAIL
+  open('#/complaints/CF-1201')
+  await screen.findByText('What you wrote')
+  answers['/complaints/CF-1201'] = expired
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  expect(await screen.findByLabelText('Password')).toBeTruthy()
+  expect(document.body.textContent).not.toMatch('Fan is noisy')
+})
+
+test('an outage does not log anyone out', async () => {
+  delete answers['/auth/me']
+  open('#/')
+  expect((await screen.findByRole('alert')).textContent).toMatch('cannot be reached')
+  expect(localStorage.getItem('access_token')).toBe('saved-token')
+  answers['/auth/me'] = STUDENT
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('link', { name: 'Report a problem' })).toBeTruthy()
+})
+
+test('logging out forgets the token and the page', async () => {
+  answers['/complaints/CF-1201'] = DETAIL
+  open('#/complaints/CF-1201')
+  await screen.findByText('What you wrote')
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  expect(await screen.findByLabelText('Password')).toBeTruthy()
+  expect([localStorage.getItem('access_token'), window.location.hash]).toEqual([null, '#/'])
+  expect(document.body.textContent).not.toMatch('Fan is noisy')
+})
+
+test('a login in another tab changes this tab too', async () => {
+  open('#/')
+  await screen.findByText('Student 01 (student)')
+  answers['/auth/me'] = ADMIN
+  localStorage.setItem('access_token', 'admin-token')
+  fireEvent(window, new StorageEvent('storage', { key: 'access_token' }))
+  expect(await screen.findByText('Admin 01 (admin)')).toBeTruthy()
+  expect(screen.queryByText('Student 01 (student)')).toBeNull()
+})
+
+test('only students are offered the form', async () => {
+  answers['/complaints?page=1&page_size=10'] = list([ITEM])
+  for (const [role, title] of [['technician', 'My jobs'], ['admin', 'All complaints']]) {
+    answers['/auth/me'] = { ...ADMIN, role }
+    open('#/')
+    await follow(await screen.findByRole('link', { name: title }))
+    expect(await screen.findByRole('heading', { name: title })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Report a problem' })).toBeNull()
+    cleanup()
+    open('#/report')
+    expect(await screen.findByRole('heading', { name: 'Only students can report a problem' })).toBeTruthy()
+    expect(screen.queryByLabelText('What is wrong?')).toBeNull()
+    cleanup()
+  }
+})
+
+test('the form starts with the place of the student and is sent with the login', async () => {
+  answers['/buildings'] = { items: hostels.map(({ building_id, name }) => ({ building_id, name, kind: 'hostel' })) }
+  answers['/complaints'] = NEW
+  open('#/report')
+  await screen.findByRole('option', { name: 'Chandrashekhar Azad' })
+  expect(screen.getByLabelText('Building').value).toBe('H02')
+  expect(screen.getByLabelText('Room (optional)').value).toBe('214')
+  fireEvent.change(screen.getByLabelText('What is wrong?'), { target: { value: 'Fan is noisy' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send complaint' }))
+  expect((await screen.findByRole('status')).textContent).toMatch('CF-1201')
+  const [, options] = fetch.mock.calls.at(-1)
+  expect(options.headers).toEqual({ Authorization: 'Bearer saved-token' })
+  expect(Object.fromEntries(options.body)).toEqual(
+    { description: 'Fan is noisy', building_id: 'H02', room_number: '214' })
 })
 
 // Demo mode
