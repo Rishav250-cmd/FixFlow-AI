@@ -40,3 +40,25 @@ def temporary_database(test_class):
     test_class.enterClassContext(patch.dict(os.environ, {"DATABASE_URL": url}))
     test_class.enterClassContext(patch.object(server, "embed", fake_embed))
     return url
+
+
+def run_sql(query, *values):
+    """Run one statement in this test class's database."""
+    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+        cursor = db.execute(query, values)
+        return cursor.fetchall() if cursor.description else None
+
+
+def clear_bookings():
+    for table in ("assignments", "reservations", "approvals"):
+        run_sql(f"DELETE FROM {table}")
+
+
+def add_approval(booking, action="approve", **changes):
+    """Save a proposal and what an admin decided, as the API does. The action None means still waiting."""
+    row = {**booking, "cycle_id": "1", **changes}
+    decided = [None] * 5 if action is None else [row["technician_id"], row["start"], row["end"], "A01", "2030-01-01Z"]
+    return str(run_sql("INSERT INTO approvals (complaint_id, cycle_id, interrupt_id, kind, proposal, action, reason, "
+                       "technician_id, starts_at, ends_at, decided_by, decided_at) VALUES "
+                       "(%s, %s, %s, 'approval', '{}', %s, 'Test', %s, %s, %s, %s, %s) RETURNING approval_id",
+                       row["complaint_id"], row["cycle_id"], uuid4().hex, action, *decided)[0][0])

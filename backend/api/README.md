@@ -5,7 +5,7 @@ The API between the frontend and the agents. The full agreement is in
 
 | Built | Not built yet |
 | --- | --- |
-| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links, `GET /approvals` | Saving an approval decision and every other endpoint in the contract |
+| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision` | Every other endpoint in the contract |
 
 ## Run it
 
@@ -45,8 +45,7 @@ every other request. All of it is in [auth.py](auth.py).
 
 There is no limit on wrong attempts yet. Add one before other people can reach the API.
 
-`GET /approvals` and the decision route accept only admins. The graph does not save its pauses in
-the `approvals` table yet, so the queue is empty, and a decision answers `wrong_state`.
+`GET /approvals` and the decision route accept only admins.
 
 ## What happens to a new complaint
 
@@ -57,13 +56,38 @@ the `approvals` table yet, so the queue is empty, and a decision answers `wrong_
 
 | Stage afterwards | Meaning |
 | --- | --- |
-| `awaiting_approval` | A new problem. A slot is held for 15 minutes, but nothing is booked. Admins cannot approve it yet. |
-| `done` | A duplicate. It is linked to the original and the student is told. |
-| `needs_admin_review` | The AI was unsure. Admins cannot answer this yet. |
-| `failed` | An error, a server that is down, or the API stopped before the run ended. It cannot be retried yet. |
+| `awaiting_approval` | A new problem. A slot is held for 15 minutes, but nothing is booked until an admin approves. |
+| `done` | Booked, rejected, or a duplicate that is linked to the original. The student is told. |
+| `needs_admin_review` | The AI was unsure. An admin fills in the answer or closes the complaint. |
+| `failed` | An error, or a server that is still down after 3 tries. It cannot be retried yet. |
 
-Run only one copy of the API. At start it marks unfinished and waiting runs as `failed`, because
-they are kept in memory only. Photo links work only with the copy that made them.
+## Approving a complaint
+
+There is no admin page yet. Log in as `a01@example.test`, read the queue and send a decision:
+
+```bash
+curl http://127.0.0.1:8080/api/v1/approvals -H "Authorization: Bearer $ADMIN_TOKEN"
+curl http://127.0.0.1:8080/api/v1/approvals/APPROVAL_ID/decision -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" -d '{"action": "approve"}'
+```
+
+1. The API saves the decision in `approvals` and a `decision_made` row in `audit_log`, in one
+   transaction. A second decision gets `already_decided`.
+2. The answer `202` is sent, and the graph continues in the background.
+3. The Scheduling server reads the saved approval itself and confirms the booking. The complaint
+   becomes `assigned` and shows the appointment.
+
+If the hold ran out, the same slot is held again. If someone else has taken it, a new proposal with a
+`notice` appears in the queue.
+
+## Restarts
+
+Each step of a run is saved in PostgreSQL, in the schema `langgraph`. When the API starts, waiting
+runs keep waiting and interrupted ones continue. Repeating a step does not book, assign or tell
+anyone twice. Only a run that stopped before its first step was saved becomes `failed`.
+
+Run only one copy of the API. A second copy would continue the same runs again when it starts. Photo
+links work only with the copy that made them.
 
 ## Photos
 
@@ -80,7 +104,7 @@ A damaged photo gets `photo_type`. A photo over 50 million pixels gets `photo_to
 ## Tests
 
 ```bash
-TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api
+TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api tests.test_approvals
 ```
 
 They create their own database and delete it afterwards. The LLM is faked.

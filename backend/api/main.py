@@ -8,14 +8,13 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from mcp_servers.complaint.store import ServiceUnavailable
 
 from . import approvals, auth, buildings, complaints, photos
 from .errors import SafetyNet, add_error_handlers
-from .runs import fail_interrupted_runs
+from .runs import recover, stop_continued_runs
 
 
 log = logging.getLogger(__name__)
@@ -25,10 +24,12 @@ log = logging.getLogger(__name__)
 async def lifespan(app):
     auth.secret()  # stop here if it is missing, not at the first login
     try:
-        await run_in_threadpool(fail_interrupted_runs)
+        await recover()
     except ServiceUnavailable:
-        log.error("The database cannot be reached. Requests will fail until it is back.")
+        log.error("The database cannot be reached. Requests will fail until it is back, "
+                  "and unfinished runs continue only after the next start.")
     yield
+    await stop_continued_runs()
 
 
 app = FastAPI(title="FixFlow API", lifespan=lifespan)

@@ -1,7 +1,5 @@
-import tempfile
 import unittest
 from contextlib import asynccontextmanager
-from pathlib import Path
 from unittest.mock import patch
 
 from langgraph.graph import END, START, StateGraph
@@ -10,13 +8,18 @@ from backend.agents.scheduling import ToolError, propose_schedule
 from backend.agents.scheduling_client import scheduling_node
 from backend.orchestrator.state import ComplaintState
 from mcp_servers.directory.server import list_technicians
-from mcp_servers.scheduling import calendar_store, server
+from mcp_servers.scheduling import server
+from tests.database import add_approval, clear_bookings, needs_database, temporary_database
 
 
+@needs_database
 class TestSchedulingAgent(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary_database(cls)
+
     def setUp(self):
-        folder = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.object(calendar_store, "DB_PATH", Path(folder) / "calendar.db"))
+        clear_bookings()
         self.request = dict(complaint_id="CF-1001", department_id="D01", duration_minutes=30,
                             window_start="2030-01-02T14:00+05:30", window_end="2030-01-02T15:00+05:30")
         self.clock = self.enterContext(patch.object(server, "time"))
@@ -72,7 +75,7 @@ class TestSchedulingAgent(unittest.IsolatedAsyncioTestCase):
         self.workloads["T01"] = 1
         first = await propose_schedule(self.request, self.call)
         self.assertEqual(first["reservation"]["technician_id"], "T01")
-        second = await propose_schedule({**self.request, "complaint_id": "CF-2"}, self.call)
+        second = await propose_schedule({**self.request, "complaint_id": "CF-1002"}, self.call)
         self.assertEqual(second["reservation"]["technician_id"], "T02")
         self.assertEqual(first["reservation"]["start"], second["reservation"]["start"])
 
@@ -90,7 +93,7 @@ class TestSchedulingAgent(unittest.IsolatedAsyncioTestCase):
     async def test_slot_claimed_after_lookup(self):
         async def competing_call(name, **args):
             if name == "reserve_appointment_slot" and args["start"].startswith("2030-01-02T14:00"):
-                server.reserve_appointment_slot(**{**args, "complaint_id": "other"})
+                server.reserve_appointment_slot(**{**args, "complaint_id": "CF-1003"})
             return await self.call(name, **args)
 
         result = await propose_schedule(self.request, competing_call)
@@ -113,9 +116,8 @@ class TestSchedulingAgent(unittest.IsolatedAsyncioTestCase):
     async def test_previously_confirmed_booking_is_reported(self):
         first = await propose_schedule(self.request, self.call)
         hold = first["reservation"]
-        approval = {**hold, "approval_id": "A-1", "decision": "approved"}
-        with patch.object(server, "read_admin_approval", return_value=approval):
-            server.confirm_appointment(hold["reservation_id"])
+        add_approval(hold)
+        server.confirm_appointment(hold["reservation_id"])
         retry = await propose_schedule(self.request, self.call)
         self.assertEqual(retry["status"], "already_confirmed")
         self.assertEqual(retry["reservation"]["reservation_id"], hold["reservation_id"])

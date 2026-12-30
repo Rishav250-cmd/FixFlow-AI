@@ -7,9 +7,10 @@ branches, the approval pause and the MCP tools each agent needs. It is built in
 | Part | State |
 | --- | --- |
 | `analyse`, `investigate`, `route`, `schedule`, `link_duplicate` | Work |
-| `approval`, `admin_review` | Pause and continue in the tests. The API has no endpoint to answer them yet. |
-| `confirm`, `follow_up`, `close` | **Placeholders.** They stop the run with an error, so nothing is ever shown as booked or closed. |
-| Saved runs | In memory only (`InMemorySaver`). A restart of the API loses paused runs. |
+| `approval`, `admin_review` | Work. Admins answer them through `POST /approvals/{approval_id}/decision`. |
+| `confirm`, `follow_up`, `close` | Work |
+| Saved runs | In PostgreSQL. Paused and interrupted runs survive a restart of the API. |
+| "Try again" for a failed run | Not built |
 | Knowledge Base, emergency fast-path | Not built |
 
 It builds on [backend-integration.md](backend-integration.md) and keeps the field names
@@ -278,8 +279,8 @@ For an `admin_review`, the graph sends `step`, `reason`, `similar_complaints` an
 
 ```python
 await graph.ainvoke(
-    Command(resume={"action": "approve", "approval_id": "...", "technician_id": "T02",
-                    "start": "...", "end": "...", "reason": None}),
+    Command(resume={interrupt_id: {"action": "approve", "approval_id": "...", "technician_id": "T02",
+                                   "start": "...", "end": "...", "reason": None}}),
     config={"configurable": {"thread_id": "CF-1201:1"}},
 )
 ```
@@ -315,16 +316,17 @@ harmless the second time:
 - **Thread ID:** `<complaint_id>:<cycle_id>`, such as `CF-1201:1`. A reopened complaint gets
   a new thread, and the old one stays as history.
 - **Tests:** `InMemorySaver`. It needs no database, but forgets everything on exit.
-- **Real app:** `AsyncPostgresSaver`, in the same PostgreSQL database. It needs one new
-  package, `langgraph-checkpoint-postgres`. Version 3.3.0 accepts the checkpoint library
-  we have installed.
-- **Its tables:** the saver creates them with `setup()`, so they will not be in
-  `database.sql`. Keep them in their own schema, not `public`, because Supabase can expose
-  `public` tables through its web API.
-- **Supabase connection:** use the direct or session connection. The saver uses prepared
-  statements, which do not suit the transaction pooler.
-- **After a restart:** the API calls `ainvoke(None, config)` for runs that were in progress.
-  `None` means "continue from the last checkpoint".
+- **Real app:** `ThreadSaver` in `backend/orchestrator/checkpoints.py`, in the same PostgreSQL
+  database. It is `PostgresSaver` from `langgraph-checkpoint-postgres`, called through threads,
+  because `AsyncPostgresSaver` does not work with the default event loop on Windows.
+- **Its tables:** the saver creates them with `setup()`, so they are not in `database.sql`.
+  They have their own schema, `langgraph`, because Supabase can expose `public` tables through
+  its web API.
+- **Supabase connection:** use the direct or session connection. The saver sets its schema once
+  per connection, which does not suit the transaction pooler.
+- **After a restart:** the API gives the graph `None` for runs that were in progress, which means
+  "continue from the last checkpoint". A saved decision that the graph has not used yet is
+  given to it again. Run only one copy of the API, or both would continue the same runs.
 
 Checkpoints are the graph's private memory. The complaint tables are the official record,
 and the frontend only ever reads those through the API.
@@ -368,7 +370,7 @@ new tools on those servers need Krishna's confirmation.
 | `schedule` | Maintenance | `get_technician_workload(technician_id)` | In repo |
 | `schedule` | Scheduling | `get_active_reservation`, `get_available_slots`, `reserve_appointment_slot` | In repo |
 | `confirm` | Scheduling | `get_active_reservation`, `reserve_appointment_slot`, `confirm_appointment`, `cancel_reservation` | In repo |
-| `confirm` | Maintenance | `create_assignment(reservation_id)`, which also sets the complaint to `assigned`. Returns `assignment_id`, `decided_by` and `recipients` (user IDs mapped to email addresses). | Proposed, to be confirmed by Krishna |
+| `confirm` | Maintenance | `create_assignment(reservation_id)`, which also sets the complaint to `assigned`. Returns `assignment_id`, `decided_by` and `recipients` (user IDs mapped to email addresses). | In repo, to be confirmed by Krishna |
 | `confirm` | Notification | `create_in_app_notification`, `send_email_notification` with `assignment_confirmed` | In repo |
 | `follow_up` | Complaint | `set_follow_up_plan(complaint_id, cycle_id, due_at, remind_at, reminder_recipient_id, escalation_recipient_id)` | In repo |
 | `link_duplicate` | Complaint | `link_duplicate(complaint_id, duplicate_of)` | In repo |
@@ -392,10 +394,12 @@ they are not essential.
 
 ### To agree with Krishna
 
-1. **Connect the two empty functions.** `read_admin_approval()` and
-   `read_confirmed_assignment()` return `None` today, so no booking can be confirmed yet.
-   They should read the approvals and assignments tables.
-2. **Finish old bookings.** `get_active_reservation` returns a confirmed booking until
+1. **Check the changes to your servers.** Reservations moved from SQLite to PostgreSQL,
+   `read_admin_approval()` and `read_confirmed_assignment()` read the shared database, and
+   Maintenance has the new tool `create_assignment`.
+2. **Count new jobs.** `get_technician_workload` still counts the seed file, so a new booking does
+   not change a technician's workload.
+3. **Finish old bookings.** `get_active_reservation` returns a confirmed booking until
    `complete_appointment` closes it. The status endpoint must call it when a job is done, or a
    reopened complaint finds its old appointment and never gets a new one.
 
@@ -408,7 +412,7 @@ Each step leaves something that runs.
 3. `schedule`, `approval` and `confirm`, using the existing servers.
 4. `route`, `investigate` and `link_duplicate`.
 5. `admin_review`, `close` and `follow_up`.
-6. `AsyncPostgresSaver`, then test a restart during a pause.
+6. The PostgreSQL saver, then test a restart during a pause.
 
 Left out of the first build: the emergency fast-path, voice input, parallel agents and
 automatic reassignment of technicians.

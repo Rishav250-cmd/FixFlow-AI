@@ -15,7 +15,7 @@ from mcp_servers.complaint.store import as_json, database
 from . import photos as photo_storage
 from .auth import CurrentStudent, CurrentUser
 from .errors import ApiError, invalid_input
-from .runs import run_graph, save_failed
+from .runs import save_failed, start_graph
 
 
 router = APIRouter()
@@ -145,7 +145,7 @@ async def submit_complaint(
         await run_in_threadpool(save_failed, state)
         raise
 
-    background.add_task(run_graph, state)  # starts after the answer is sent
+    background.add_task(start_graph, state)  # starts after the answer is sent
     return await run_in_threadpool(read_detail, request, student, complaint["complaint_id"])
 
 

@@ -135,7 +135,7 @@ Repeating `save_follow_up` with `{}` reports that the claim has ended, which is 
 The server does not check who is calling. The API must take `student_id` from the login and must
 check that students open only their own complaints.
 
-Other servers that change the status in the database, such as the planned `create_assignment`,
+Other servers that change the status in the database, such as Maintenance's `create_assignment`,
 must also wait while `follow_up_claimed_until` is in the future.
 
 ### Errors

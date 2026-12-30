@@ -89,7 +89,9 @@ async def call_tool(name, **arguments):
 
 
 @needs_database
-class TestComplaintApi(unittest.TestCase):
+class ApiCase(unittest.TestCase):
+    """The API with a database, test accounts and prepared LLM answers. It has no tests itself."""
+
     @classmethod
     def setUpClass(cls):
         cls.url = temporary_database(cls)
@@ -107,8 +109,8 @@ class TestComplaintApi(unittest.TestCase):
         with psycopg.connect(self.url) as db:
             db.execute("UPDATE complaints SET status = 'resolved', resolution = 'repaired', resolved_at = now() "
                        "WHERE status <> 'resolved'")
-            db.execute("DELETE FROM reservations")
-            db.execute("DELETE FROM approvals")
+            for table in ("assignments", "reservations", "approvals"):
+                db.execute(f"DELETE FROM {table}")
         self.client = TestClient(app, base_url="http://127.0.0.1:8080")
         self.log_in("S01")
         self.campus = Campus()  # stands in for the other servers
@@ -174,6 +176,8 @@ class TestComplaintApi(unittest.TestCase):
         else:
             self.assertEqual(set(body["error"]["fields"]), fields)
 
+
+class TestComplaintApi(ApiCase):
     # Login and roles
 
     def test_login_returns_the_contract_shape(self):
@@ -262,9 +266,8 @@ class TestComplaintApi(unittest.TestCase):
                 self.assert_error(self.client.post("/api/v1/approvals/x/decision"), 403, "not_allowed")
         self.log_in("A01")
         self.assertEqual(self.get("/approvals").json()["total"], 1)
-        self.assert_error(self.client.post("/api/v1/approvals/x/decision"), 404, "not_found")
-        # Saving a decision is not built yet. It must say so and change nothing.
-        self.assert_error(self.client.post(decision, json={"action": "approve"}), 409, "wrong_state")
+        self.assert_error(self.client.post("/api/v1/approvals/x/decision", json={"action": "approve"}),
+                          404, "not_found")
         self.assertEqual(self.sql("SELECT action, decided_at FROM approvals"), [(None, None)])
 
     def test_the_approval_queue(self):
@@ -540,10 +543,10 @@ class TestComplaintApi(unittest.TestCase):
         complaint_id = self.new(RuntimeError("no LLM"))["complaint_id"]
         self.assertEqual(self.detail(complaint_id)["workflow_stage"], "failed")
 
-    def test_interrupted_runs_are_marked_at_start(self):
+    def test_a_run_that_never_started_is_marked_as_failed(self):
         complaint_id = self.new()["complaint_id"]
-        for stage, expected in (("investigating", "failed"), ("scheduling", "failed"), ("awaiting_approval", "failed"),
-                                ("needs_admin_review", "failed"), ("done", "done")):
+        self.sql("DELETE FROM langgraph.checkpoints WHERE thread_id = %s", f"{complaint_id}:1")
+        for stage, expected in (("analysing", "failed"), ("done", "done")):
             with self.subTest(stage=stage):
                 self.sql("UPDATE complaints SET workflow_stage = %s WHERE complaint_id = %s", stage, complaint_id)
                 with self.client:

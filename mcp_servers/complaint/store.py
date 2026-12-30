@@ -49,6 +49,28 @@ def find_complaint(db, complaint_id, lock=False, fields=FIELDS):
     return row
 
 
+def find_assignment(db, reservation_id):
+    """The job made from a confirmed booking, and the people to tell. None if there is no such job."""
+    row = db.execute("""
+        SELECT j.assignment_id, r.reservation_id, r.complaint_id, r.approval_id, a.decided_by,
+               student.user_id AS student_id, student.email AS student_email,
+               technician.user_id AS technician_id, technician.email AS technician_email
+        FROM assignments j
+        JOIN reservations r ON r.reservation_id = j.reservation_id AND r.status IN ('confirmed', 'completed')
+        JOIN approvals a ON a.approval_id = r.approval_id
+        JOIN complaints c ON c.complaint_id = r.complaint_id
+        JOIN users technician ON technician.user_id = r.technician_id
+        LEFT JOIN users student ON student.user_id = c.student_id
+        WHERE r.reservation_id::text = %s
+    """, (reservation_id,)).fetchone()
+    if row is None:
+        return None
+    recipients = {row[f"{person}_id"]: row[f"{person}_email"] for person in ("student", "technician")
+                  if row[f"{person}_id"]}  # old seed complaints have no student
+    return {**as_json({key: row[key] for key in ("assignment_id", "reservation_id", "complaint_id", "approval_id",
+                                                 "decided_by")}), "recipients": recipients}
+
+
 def as_json(row):
     """Give times in campus time with an offset, as docs/api-contract.md requires."""
     def convert(value):

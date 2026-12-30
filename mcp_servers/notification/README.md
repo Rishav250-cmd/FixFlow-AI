@@ -2,6 +2,7 @@
 
 This local server stores in-app messages and captures simulated emails in SQLite.
 It uses the existing Phase 1 Python environment. No email credentials are needed.
+Only `assignment_confirmed` notices need the shared PostgreSQL database (`DATABASE_URL` in `.env`).
 
 ## Tools
 
@@ -69,13 +70,11 @@ Use Ctrl+C to stop each terminal. Data persists across restarts in
   status: `failed` allows a retry with the same ID. Invalid input raises a tool error.
 - Final assignment notices require `read_confirmed_assignment(event_id)` to
   return a trusted record containing the matching event ID, complaint ID,
-  `status="confirmed"`, a nonempty approval ID and approved recipients. The
-  proposed `recipients` mapping uses recipient IDs as keys and email addresses
+  `status="confirmed"`, a nonempty approval ID and approved recipients. It finds
+  the job behind `assigned-<reservation_id>` in PostgreSQL. The `recipients` mapping uses recipient IDs as keys and email addresses
   as values. The email tool checks the destination against this mapping.
-  Standalone mode has no approval source, so it refuses these notices.
-- Rishav's integration should source assignment events from the approved
-  booking, resolve recipient identities from the authenticated workflow, and
-  restrict inbox access through the API. The local inbox tool filters by the
+  Without a confirmed job, these notices are refused.
+- The API must restrict inbox access. The local inbox tool filters by the
   supplied recipient ID. A student-facing API must derive that ID from login.
 - A real provider is a later integration. The failed-send test injects a sender
   error and verifies that retry succeeds without creating a second notification.

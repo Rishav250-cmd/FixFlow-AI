@@ -1,12 +1,14 @@
 """The complaint graph: every node and edge from docs/graph-design.md, section 3.
 
-confirm, follow_up and close are PLACEHOLDERS. They raise NotBuiltYet, so a complaint can never look
-booked or closed when it is not. The emergency fast-path is left out, as the design says.
+Only an admin's decision leads to confirm, and the Scheduling server checks that decision again.
+The emergency fast-path is left out, as the design says.
 
 Update the picture in docs/graph-diagram.md with:  python -m backend.orchestrator.graph
 """
 
+import logging
 from contextlib import nullcontext
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -26,14 +28,12 @@ from .state import ComplaintState
 
 DIAGRAM = Path(__file__).resolve().parents[2] / "docs" / "graph-diagram.md"
 PAUSES = ("approval", "admin_review")
-PLACEHOLDERS = ("confirm", "follow_up", "close")
+# How long a repair may take, counted from the complaint. Starting values for the team to agree.
+TIME_LIMITS = {"high": timedelta(hours=24), "medium": timedelta(hours=72), "low": timedelta(days=7)}
+log = logging.getLogger(__name__)
 
 
-class NotBuiltYet(NotImplementedError):
-    """The graph reached a placeholder. LangGraph does not retry this error."""
-
-
-# Nodes that work
+# Nodes
 
 async def link_duplicate(state: ComplaintState, *, call=call_tool):
     """Link the complaint to the original one and tell the student. Safe to run again."""
@@ -100,21 +100,70 @@ async def admin_review(state: ComplaintState, *, call=call_tool):
     return update
 
 
-# PLACEHOLDERS, planned for later. See docs/graph-design.md, sections 6 and 8.
+async def confirm(state: ComplaintState, *, call=call_tool):
+    """Book what the admin approved, create the job and tell both people. Safe to run again.
 
-async def confirm(state: ComplaintState):
-    """PLACEHOLDER. Will confirm the approved slot, create the assignment and send the notices."""
-    raise NotBuiltYet("confirm is not built yet. Nothing was booked.")
+    The Scheduling server checks the saved approval itself, so nothing can be booked without one.
+    """
+    complaint_id, decision = state["complaint_id"], state.get("decision")
+    booking = await call("get_active_reservation", complaint_id=complaint_id)
+    if booking["status"] != "confirmed":  # otherwise an earlier try already booked it
+        if booking["status"] == "held" and not is_same_slot(booking, decision):
+            await call("cancel_reservation", reservation_id=booking["reservation_id"])
+            booking = {"status": "none"}
+        try:
+            if booking["status"] == "none":  # the hold ran out, or the admin chose another slot
+                booking = await call("reserve_appointment_slot", complaint_id=complaint_id,
+                                     **{key: decision[key] for key in ("technician_id", "start", "end")})
+            booking = await call("confirm_appointment", reservation_id=booking["reservation_id"])
+        except ToolError as error:
+            if "approval is required" in str(error):
+                raise  # not a lost slot: the saved approval does not fit, so nothing may continue
+            log.warning("The approved slot for %s could not be booked: %s", complaint_id, error)
+            if booking["status"] == "held":
+                await call("cancel_reservation", reservation_id=booking["reservation_id"])
+            return {"assignment": None, "decision": None,
+                    "notice": "The approved slot could not be booked. Please check the new proposal."}
+
+    job = await call("create_assignment", reservation_id=booking["reservation_id"])
+    for recipient_id, email in job["recipients"].items():
+        # The event ID is the same on a retry, so nobody is told twice.
+        event = {"event_id": f"assigned-{booking['reservation_id']}", "complaint_id": complaint_id,
+                 "recipient_id": recipient_id, "kind": "assignment_confirmed"}
+        await call("create_in_app_notification", **event)
+        await call("send_email_notification", **event, email=email)
+    return {"assignment": {**{key: booking[key] for key in ("reservation_id", "technician_id", "start", "end")},
+                           "decided_by": job["decided_by"]}, "notice": None}
 
 
-async def follow_up(state: ComplaintState):
-    """PLACEHOLDER. Will save the deadline and who gets the reminders."""
-    raise NotBuiltYet("follow_up is not built yet. No deadline was saved.")
+def is_same_slot(booking, decision):
+    return booking["technician_id"] == decision["technician_id"] and all(
+        datetime.fromisoformat(booking[key]) == datetime.fromisoformat(decision[key]) for key in ("start", "end"))
 
 
-async def close(state: ComplaintState):
-    """PLACEHOLDER. Will release the hold, reject the complaint and tell the student."""
-    raise NotBuiltYet("close is not built yet. The complaint was not closed.")
+async def follow_up(state: ComplaintState, *, call=call_tool):
+    """Save the deadline and who gets the reminders. The follow-up worker checks them later."""
+    assignment = state["assignment"]
+    end = datetime.fromisoformat(assignment["end"])
+    due = max(datetime.fromisoformat(state["created_at"]) + TIME_LIMITS[state["routing"]["priority"]],
+              end + timedelta(hours=1))
+    await call("set_follow_up_plan", complaint_id=state["complaint_id"], cycle_id=state["cycle_id"],
+               due_at=due.isoformat(), remind_at=end.isoformat(),
+               reminder_recipient_id=assignment["technician_id"], escalation_recipient_id=assignment["decided_by"])
+    return {"outcome": "assigned"}
+
+
+async def close(state: ComplaintState, *, call=call_tool):
+    """An admin rejected the complaint: release the hold, save the reason and tell the student."""
+    complaint_id, review = state["complaint_id"], state.get("review") or {}
+    reason = review["admin_reason"] if review.get("action") == "close" else state["decision"]["reason"]
+    booking = await call("get_active_reservation", complaint_id=complaint_id)
+    if booking["status"] == "held":
+        await call("cancel_reservation", reservation_id=booking["reservation_id"])
+    await call("close_complaint", complaint_id=complaint_id, reason=reason)
+    await call("create_in_app_notification", event_id=f"closed-{complaint_id}-{state['cycle_id']}",
+               complaint_id=complaint_id, recipient_id=state["student_id"], kind="status_update")
+    return {"outcome": "rejected"}
 
 
 # Branches. Each one reads the state and names the next node.
@@ -161,7 +210,7 @@ def after_confirm(state):
 
 
 def build_graph(*, model=None, call=call_tool, load_photo=None, checkpointer=None):
-    """The checkpointer keeps paused runs. By default they are kept in memory, so a restart loses them."""
+    """The checkpointer keeps paused runs. The API uses PostgreSQL. The default, memory, is for tests."""
     builder = StateGraph(ComplaintState)
     for name, node in {
         "analyse": partial(analyse, model=model, call=call, load_photo=load_photo),
@@ -171,9 +220,9 @@ def build_graph(*, model=None, call=call_tool, load_photo=None, checkpointer=Non
         "schedule": partial(schedule, call=call),
         "approval": approval,
         "admin_review": partial(admin_review, call=call),
-        "confirm": confirm,
-        "follow_up": follow_up,
-        "close": close,
+        "confirm": partial(confirm, call=call),
+        "follow_up": partial(follow_up, call=call),
+        "close": partial(close, call=call),
     }.items():
         builder.add_node(name, node, retry_policy=RetryPolicy(max_attempts=3))
 
@@ -198,15 +247,12 @@ def diagram():
 
 Made from the code by `python -m backend.orchestrator.graph`. Do not edit it by hand.
 
-- **Yellow** nodes pause and wait for an admin.
-- **Dashed** nodes are placeholders that are not built yet.
+**Yellow** nodes pause and wait for an admin.
 
 ```mermaid
 {build_graph().get_graph().draw_mermaid().strip()}
 	classDef pause fill:#fde68a
-	classDef placeholder fill:#ffffff,stroke:#64748b,stroke-dasharray:5 5
 	class {','.join(PAUSES)} pause
-	class {','.join(PLACEHOLDERS)} placeholder
 ```
 """
 

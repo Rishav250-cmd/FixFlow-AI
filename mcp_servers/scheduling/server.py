@@ -1,15 +1,19 @@
-import json
-import time
-from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+"""Scheduling MCP server: find free slots, hold them and confirm them after an admin's approval."""
 
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
-from .calendar_store import ROOT, active_bookings, calendar, find_reservation
+from mcp_servers.complaint.store import CAMPUS_TIME, database
+
+from .calendar_store import (active_bookings, active_for_complaint, add_hold, end_old_holds, find_reservation,
+                             latest_approval, lock_for_booking, set_status)
 
 
 mcp = FastMCP("FixFlow Scheduling", port=8001)
-CAMPUS_TIME = timezone(timedelta(hours=5, minutes=30))
 HOLD_SECONDS = 15 * 60
 
 
@@ -32,12 +36,11 @@ def on_shift(start: int, end: int) -> bool:
     return opening.timestamp() <= start < end <= closing.timestamp()
 
 
-def available(technician_id: str) -> bool:
-    with (ROOT / "data/seed/technicians.json").open(encoding="utf-8") as file:
-        for tech in json.load(file):
-            if tech["technician_id"] == technician_id:
-                return tech["availability"] == "available"
-    raise ValueError(f"Unknown technician: {technician_id}")
+def available(db, technician_id: str) -> bool:
+    row = db.execute("SELECT availability FROM technicians WHERE technician_id = %s", (technician_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"Unknown technician: {technician_id}")
+    return row["availability"] == "available"
 
 
 def reservation(row) -> dict:
@@ -51,17 +54,10 @@ def reservation(row) -> dict:
     return result
 
 
-def active_for_complaint(db, complaint, now):
-    return db.execute("""
-        SELECT * FROM reservations WHERE complaint_id = ?
-        AND (status = 'confirmed' OR (status = 'held' AND expires > ?))
-    """, (complaint, now)).fetchone()
-
-
 @mcp.tool()
 def get_active_reservation(complaint_id: str) -> dict:
     """Recover a complaint's live hold or confirmed appointment when retrying scheduling."""
-    with calendar() as db:
+    with database() as db:
         row = active_for_complaint(db, complaint_id.strip().upper(), int(time.time()))
         return reservation(row) if row else {"status": "none"}
 
@@ -76,10 +72,10 @@ def get_available_slots(technician_id: str, window_start: str, window_end: str,
     if not 1 <= duration_minutes <= 480:
         raise ValueError("Duration must be between 1 and 480 minutes")
     tech = technician_id.strip().upper()
-    if not available(tech):
-        return []
     now = int(time.time())
-    with calendar() as db:
+    with database() as db:
+        if not available(db, tech):
+            return []
         bookings = active_bookings(db, tech, now)
 
     slots = []
@@ -107,9 +103,10 @@ def reserve_appointment_slot(complaint_id: str, technician_id: str, start: str, 
     begin, finish = timestamp(start), timestamp(end)
     if not complaint or not on_shift(begin, finish):
         raise ValueError("Provide a complaint ID and a positive interval inside the shift")
-    if not available(tech):
-        raise ValueError("Technician is unavailable")
-    with calendar(write=True) as db:
+    with database() as db:
+        if not available(db, tech):
+            raise ValueError("Technician is unavailable")
+        lock_for_booking(db, complaint, tech)
         now = int(time.time())
         if begin <= now:
             raise ValueError("The slot must start in the future")
@@ -121,64 +118,68 @@ def reserve_appointment_slot(complaint_id: str, technician_id: str, start: str, 
         for booking in active_bookings(db, tech, now):
             if booking["start"] < finish and begin < booking["end"]:
                 raise ValueError("Slot overlaps an existing reservation")
-        reservation_id = str(uuid4())
-        db.execute("""
-            INSERT INTO reservations (id, complaint_id, technician_id, start, end, expires, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'held')
-        """, (reservation_id, complaint, tech, begin, finish, min(begin, now + HOLD_SECONDS)))
-        return reservation(find_reservation(db, reservation_id))
+        end_old_holds(db, complaint, tech, now)
+        return reservation(add_hold(db, complaint, tech, begin, finish, min(begin, now + HOLD_SECONDS)))
 
 
 def read_admin_approval(reservation_id: str) -> dict | None:
-    """Integration point for Rishav's trusted approval store. No provider is connected yet."""
-    return None
+    """Read what the admin approved from the approvals table. Only the API writes there, never an agent.
+
+    The approval is for a complaint, technician and time, because the hold may have been renewed
+    since. If a newer proposal is still waiting, or was rejected, an older approval does not count.
+    """
+    with database() as db:
+        row = latest_approval(db, reservation_id)
+        if row is None or row["action"] not in ("approve", "edit"):
+            return None
+        booking = find_reservation(db, reservation_id)
+    return {"approval_id": row["approval_id"], "decision": "approved", "reservation_id": booking["id"],
+            "complaint_id": booking["complaint_id"], "technician_id": row["technician_id"],
+            "start": campus_time(row["start"]), "end": campus_time(row["end"])}
 
 
 @mcp.tool()
 def confirm_appointment(reservation_id: str) -> dict:
     """Confirm a live hold only when the trusted admin record approves its exact details."""
-    with calendar(write=True) as db:
-        row = find_reservation(db, reservation_id)
+    with database() as db:
+        row = find_reservation(db, reservation_id, lock=True)
         if row["status"] == "confirmed":
             return reservation(row)
         if row["status"] != "held" or row["expires"] <= time.time():
             raise ValueError("A live hold is required")
-        approval = read_admin_approval(reservation_id)
+        approval = read_admin_approval(row["id"])
         details = reservation(row)
         fields = ("reservation_id", "complaint_id", "technician_id", "start", "end")
         if (not approval or approval.get("decision") != "approved" or not approval.get("approval_id")
                 or any(approval.get(key) != details[key] for key in fields)):
             raise ValueError("Matching admin approval is required")
-        if not available(row["technician_id"]) or row["expires"] <= time.time():
+        if not available(db, row["technician_id"]) or row["expires"] <= time.time():
             raise ValueError("Technician unavailable or hold expired")
-        db.execute("UPDATE reservations SET status = 'confirmed', approval_id = ? WHERE id = ?",
-                   (approval["approval_id"], reservation_id))
-        return reservation(find_reservation(db, reservation_id))
+        return reservation(set_status(db, row["id"], "confirmed", approval["approval_id"]))
 
 
 @mcp.tool()
 def cancel_reservation(reservation_id: str) -> dict:
     """Release a pending hold. A confirmed appointment cannot be cancelled by this tool."""
-    with calendar(write=True) as db:
-        row = find_reservation(db, reservation_id)
+    with database() as db:
+        row = find_reservation(db, reservation_id, lock=True)
         if row["status"] == "confirmed":
             raise ValueError("Cannot release a confirmed appointment")
         if row["status"] == "completed":
             raise ValueError("Cannot release a completed appointment")
-        db.execute("UPDATE reservations SET status = 'cancelled' WHERE id = ?", (reservation_id,))
-        return reservation(find_reservation(db, reservation_id))
+        return reservation(set_status(db, row["id"], "cancelled"))
 
 
 @mcp.tool()
 def complete_appointment(reservation_id: str) -> dict:
     """Mark a confirmed appointment as completed when the job is done. Repeating it is harmless."""
-    with calendar(write=True) as db:
-        row = find_reservation(db, reservation_id)
+    with database() as db:
+        row = find_reservation(db, reservation_id, lock=True)
         if row["status"] not in ("confirmed", "completed"):
             raise ValueError("Only a confirmed appointment can be completed")
-        db.execute("UPDATE reservations SET status = 'completed' WHERE id = ?", (reservation_id,))
-        return reservation(find_reservation(db, reservation_id))
+        return reservation(set_status(db, row["id"], "completed"))
 
 
 if __name__ == "__main__":
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     mcp.run(transport="streamable-http")

@@ -1,22 +1,28 @@
-"""The admin's approval queue. Every route here is for admins only. See docs/api-contract.md, section 7.
+"""The admin's approval queue. Every route here is for admins only. See docs/api-contract.md, section 7."""
 
-NOT CONNECTED YET: the graph does not save its pauses in the approvals table, so the queue is empty,
-and a decision cannot be saved.
-"""
-
+import json
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from backend.orchestrator.state import Category, Level
 from mcp_servers.complaint.store import as_json, database
 
-from .auth import current_admin
-from .errors import ApiError
+from . import runs
+from .auth import CurrentAdmin, current_admin
+from .complaints import read_window
+from .errors import ApiError, invalid_input
 
 
+ACTIONS = {"approval": ("approve", "edit", "reject"), "admin_review": ("continue", "close")}
 # The check is on the router, so a route that is added later cannot forget it.
 router = APIRouter(prefix="/approvals", dependencies=[Depends(current_admin)])
 
+
+# The queue
 
 def queue_item(row):
     decided = as_json({"action": row["action"], "decided_by": row["decided_by"], "decided_at": row["decided_at"],
@@ -51,12 +57,137 @@ def list_approvals(state: Literal["pending", "decided"] = "pending",
     return {"items": [queue_item(row) for row in rows], "page": page, "page_size": page_size, "total": total}
 
 
+# Deciding
+
+class Decision(BaseModel):
+    action: Literal["approve", "edit", "reject", "continue", "close"]
+    technician_id: str | None = None
+    start: str | None = None
+    end: str | None = None
+    values: dict | None = None
+    reason: str | None = Field(None, max_length=500)
+
+
+class Values(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class AnalysisValues(Values):
+    category: Category
+    severity: Level
+    summary: str = Field(min_length=1, max_length=200)
+    is_emergency: bool
+
+
+class DuplicateValues(Values):
+    duplicate_of: str | None = Field(pattern=r"^[A-Za-z]{2}-\d{1,9}$")
+
+
+class RoutingValues(Values):
+    department_id: str
+    priority: Level
+
+
+class Window(Values):
+    start: str
+    end: str
+
+
+class WindowValues(Values):
+    student_window: Window
+
+
+class ReleaseValues(Values):
+    release_hold: Literal[True]
+
+
+def check_edit(db, decision):
+    """Return the technician and time the admin chose. The Scheduling server checks later that they are free."""
+    problems, times = {}, {}
+    technician = (decision.technician_id or "").strip().upper()
+    row = db.execute("SELECT availability FROM technicians WHERE technician_id = %s", (technician,)).fetchone()
+    if row is None or row["availability"] != "available":
+        problems["technician_id"] = "Choose an available technician."
+    for name in ("start", "end"):
+        try:
+            times[name] = datetime.fromisoformat(getattr(decision, name) or "")
+            if times[name].utcoffset() is None or times[name].second or times[name].microsecond:
+                raise ValueError
+        except ValueError:
+            problems[name] = "Use a whole minute with an offset, such as 2027-01-04T14:00:00+05:30."
+    if len(times) == 2 and not problems.keys() & {"start", "end"}:
+        if times["start"] <= datetime.now(timezone.utc):
+            problems["start"] = "Choose a time in the future."
+        elif not timedelta(0) < times["end"] - times["start"] <= timedelta(hours=8):
+            problems["end"] = "The end must be after the start, and at most 8 hours later."
+    if problems:
+        raise invalid_input(problems)
+    return technician, times["start"], times["end"]
+
+
+def check_values(db, proposal, values):
+    """Check the admin's answer for the step that failed. See the table in docs/api-contract.md, section 7."""
+    form = {"analyse": AnalysisValues, "investigate": DuplicateValues, "route": RoutingValues,
+            "schedule": ReleaseValues if proposal["reservation"] else WindowValues}[proposal["step"]]
+    try:
+        checked = form.model_validate(values or {}).model_dump()
+    except ValidationError as error:
+        raise invalid_input({str(problem["loc"][0]): problem["msg"] for problem in error.errors()}) from error
+    if form is DuplicateValues and checked["duplicate_of"]:
+        checked["duplicate_of"] = checked["duplicate_of"].upper()
+    if form is RoutingValues:
+        checked["department_id"] = checked["department_id"].upper()
+        if not db.execute("SELECT 1 FROM departments WHERE department_id = %s",
+                          (checked["department_id"],)).fetchone():
+            raise invalid_input({"department_id": "Choose a department from the list."})
+    if form is WindowValues:
+        problems, window = {}, checked["student_window"]
+        times = read_window(window["start"] or "missing", window["end"] or "missing", problems)
+        if problems:
+            raise invalid_input({"student_window": next(iter(problems.values()))})
+        checked["student_window"] = {"start": times[0].isoformat(), "end": times[1].isoformat()}
+    return checked
+
+
 @router.post("/{approval_id}/decision", status_code=202)
-def decide(approval_id: str):
-    """PLACEHOLDER. It checks the role and changes nothing. Saving a decision comes with the approval step."""
+def decide(approval_id: str, decision: Decision, admin: CurrentAdmin, background: BackgroundTasks):
+    """Save the decision, then continue the graph in the background. Only the first answer counts."""
+    if "\\u0000" in json.dumps(decision.model_dump()):
+        raise invalid_input({"action": "The answer contains a character that cannot be saved."})
+    action, reason = decision.action, (decision.reason or "").strip() or None
     with database() as db:
-        row = db.execute("SELECT decided_at FROM approvals WHERE approval_id::text = %s",
+        # The lock makes a second click wait here. Then it sees that the first one has decided.
+        row = db.execute("SELECT * FROM approvals WHERE approval_id::text = %s FOR UPDATE",
                          (approval_id.replace("\0", "").lower(),)).fetchone()
-    if row is None:
-        raise ApiError("not_found", "This approval does not exist.")
-    raise ApiError("wrong_state", "Decisions cannot be saved yet. Nothing was changed.")
+        if row is None:
+            raise ApiError("not_found", "This approval does not exist.")
+        if row["decided_at"]:
+            raise ApiError("already_decided", "Someone has already decided this.")
+        if action not in ACTIONS[row["kind"]]:
+            raise invalid_input({"action": f"Use one of these: {', '.join(ACTIONS[row['kind']])}."})
+        if action in ("reject", "close") and not reason:
+            raise invalid_input({"reason": "Required"})
+
+        technician = start = end = values = None
+        if action == "approve":  # exactly what the admin saw in the queue
+            booking = row["proposal"]["reservation"]
+            technician, start, end = booking["technician_id"], booking["start"], booking["end"]
+        elif action == "edit":
+            technician, start, end = check_edit(db, decision)
+        elif action == "continue":
+            values = check_values(db, row["proposal"], decision.values)
+        row = db.execute("""
+            UPDATE approvals SET action = %s, technician_id = %s, starts_at = %s, ends_at = %s, review_values = %s,
+                                 reason = %s, decided_by = %s, decided_at = now()
+            WHERE approval_id = %s RETURNING *
+        """, (action, technician, start, end, None if values is None else Jsonb(values), reason, admin["user_id"],
+              row["approval_id"])).fetchone()
+        # In the same transaction, so there is never a decision without a record of it.
+        saved = as_json({"approval_id": row["approval_id"], "kind": row["kind"], "action": action,
+                         "technician_id": technician, "start": row["starts_at"], "end": row["ends_at"],
+                         "values": values, "reason": reason})
+        db.execute("INSERT INTO audit_log (complaint_id, cycle_id, actor_type, actor_id, event, details) "
+                   "VALUES (%s, %s, 'user', %s, 'decision_made', %s)",
+                   (row["complaint_id"], row["cycle_id"], admin["user_id"], Jsonb(saved)))
+    background.add_task(runs.resume_graph, row)  # starts after the answer is sent
+    return {"approval_id": str(row["approval_id"]), "complaint_id": row["complaint_id"], "action": action}

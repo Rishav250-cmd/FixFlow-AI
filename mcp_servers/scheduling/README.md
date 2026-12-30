@@ -1,7 +1,10 @@
 # Scheduling MCP
 
 Run these commands in VS Code PowerShell from the repository root using the
-Phase 1 virtual environment. Scheduling uses Python's built-in SQLite library.
+Phase 1 virtual environment. Scheduling needs the shared PostgreSQL database: set
+`DATABASE_URL` in `.env` and load the sample data first, as in the
+[main README](../../README.md#getting-started). Its tests also need
+`TEST_DATABASE_URL` and are skipped without it.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -38,7 +41,7 @@ A **reservation** has these fields:
 | `reservation_id` | text | UUID |
 | `complaint_id` | text | Such as `CF-1001` |
 | `technician_id` | text | Such as `T01` |
-| `status` | text | `held`, `confirmed`, `cancelled` or `completed` |
+| `status` | text | `held`, `confirmed`, `expired`, `cancelled` or `completed` |
 | `start`, `end` | time | Campus time, `+05:30` |
 | `expires_at` | time | Only present while the status is `held` |
 
@@ -59,37 +62,34 @@ Use whole-minute ISO timestamps with an explicit UTC offset for each tool.
 3. Try reserving an overlapping slot for the same technician and a different
    complaint. Inspector shows a conflict. An appointment that starts exactly
    when another ends is allowed.
-4. Call `confirm_appointment` with the reservation ID. In the standalone server,
-   expect a tool error requesting matching admin approval.
+4. Call `confirm_appointment` with the reservation ID. No admin has approved this hold,
+   so expect a tool error requesting matching admin approval.
 5. Call `cancel_reservation` with the same ID. Search again to see the slot
    reappear. An abandoned hold also releases the slot automatically at expiry.
 
-`complete_appointment` needs a confirmed booking, so in the standalone server it also returns a
-tool error. The tests confirm a booking with a made-up approval first.
+`complete_appointment` needs a confirmed booking, so for this hold it also returns a tool error.
 
 ## Demo calendar and integration
 
 - The synthetic shift is daily 09:00–17:00 at UTC+05:30 for technicians marked
-  available in the existing technician seed. A busy technician has no slots.
+  available in the `technicians` table. A busy technician has no slots.
   Search takes the student's free window (up to seven days) and returns
   non-overlapping options of the requested duration, up to eight hours.
-- Reservations persist across restarts in `data/local-scheduling/calendar.sqlite3`.
+- Reservations are stored in the `reservations` table, where the API reads them.
   The agent calls `get_active_reservation(complaint_id)` to recover a live hold
   or a confirmed booking. An empty lookup returns `{"status": "none"}`.
-  Set `FIXFLOW_SCHEDULING_DB` to use another file. Each write transaction checks
-  existing bookings before changing the calendar. A complaint can have one active
+  Each write transaction checks existing bookings before changing the calendar, and the
+  database itself also refuses overlapping bookings. A complaint can have one active
   reservation. Holds expire after 15 minutes or at the slot start, whichever
   comes first. A confirmed booking keeps the same reservation ID.
 - The Scheduling Agent should pass a routed complaint ID, select a slot within
-  the student's window, then give the hold to the approval workflow. The local
-  calendar treats complaint IDs as references supplied by that workflow.
-- Rishav's integration point is `read_admin_approval(reservation_id)` in
-  `server.py`. The proposed trusted record contains `approval_id`,
-  `decision="approved"`, and the exact `reservation_id`, `complaint_id`,
-  `technician_id`, `start` and `end` from the hold. The tool accepts only the
-  reservation ID from its caller. Tests supply approval records in memory.
-- On an admin edit, cancel the old hold and request a new one. An expired hold
-  also requires a new reservation and approval. After confirming, the
-  orchestrator can use the reservation ID when creating the job and notifications.
-  For hosted integration, connect the team approval store and persistent
-  shared calendar, and replace the synthetic shifts with the agreed roster.
+  the student's window, then give the hold to the approval workflow. The complaint must
+  exist in the database.
+- `read_admin_approval(reservation_id)` in `server.py` reads the complaint's newest row in
+  the `approvals` table, which only the API writes. The approved complaint, technician,
+  `start` and `end` must match the hold. A newer proposal that is waiting or rejected
+  cancels an older approval. The tool accepts only the reservation ID from its caller.
+- On an admin edit, the graph cancels the old hold and holds the chosen slot. An expired
+  hold is replaced by a new one for the same approved slot. After confirming, the graph
+  uses the reservation ID to create the job and the notifications. For real use,
+  replace the synthetic shifts with the agreed roster.

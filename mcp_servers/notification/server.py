@@ -1,7 +1,11 @@
 import re
+from pathlib import Path
 from typing import Literal
 
+from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+
+from mcp_servers.complaint import store as campus
 
 from .store import database, fake_send_email
 
@@ -27,8 +31,13 @@ def check_id(value: str) -> str:
 
 
 def read_confirmed_assignment(event_id: str) -> dict | None:
-    """Rishav's integration point for the approved and confirmed assignment event."""
-    return None
+    """Look up the approved job behind an event such as assigned-<reservation ID>, in PostgreSQL."""
+    kind, _, reservation_id = event_id.partition("-")
+    if kind != "assigned":
+        return None
+    with campus.database() as db:
+        job = campus.find_assignment(db, reservation_id)
+    return job and {**job, "event_id": event_id, "status": "confirmed"}
 
 
 def require_approval(event_id, complaint_id, recipient_id, address):
@@ -108,4 +117,5 @@ def list_in_app_notifications(recipient_id: str) -> list[dict]:
 
 
 if __name__ == "__main__":
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     mcp.run(transport="streamable-http")

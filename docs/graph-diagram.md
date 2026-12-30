@@ -2,8 +2,7 @@
 
 Made from the code by `python -m backend.orchestrator.graph`. Do not edit it by hand.
 
-- **Yellow** nodes pause and wait for an admin.
-- **Dashed** nodes are placeholders that are not built yet.
+**Yellow** nodes pause and wait for an admin.
 
 ```mermaid
 ---
@@ -52,7 +51,5 @@ graph TD;
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc
 	classDef pause fill:#fde68a
-	classDef placeholder fill:#ffffff,stroke:#64748b,stroke-dasharray:5 5
 	class approval,admin_review pause
-	class confirm,follow_up,close placeholder
 ```
