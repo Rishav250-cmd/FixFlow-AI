@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import ApprovalQueue from './ApprovalQueue.jsx'
 import ComplaintDetail from './ComplaintDetail.jsx'
 import ComplaintForm from './ComplaintForm.jsx'
 import ComplaintList from './ComplaintList.jsx'
@@ -10,7 +11,7 @@ import { BUTTON, Failure, QUIET_BUTTON } from './ui.jsx'
 const PURPOSE = {
   student: 'Report a problem and track its progress.',
   technician: 'See the jobs assigned to you. Marking a job as done is not built yet.',
-  admin: 'See every complaint. Approving assignments is not built yet.',
+  admin: 'Approve the proposed repairs and see every complaint.',
 }
 
 function Home({ role }) {
@@ -21,18 +22,20 @@ function Home({ role }) {
       <p className="mt-8">{PURPOSE[role]}</p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         {role === 'student' && <a href="#/report" className={BUTTON}>Report a problem</a>}
+        {role === 'admin' && <a href="#/approvals" className={BUTTON}>Approvals</a>}
         <a href="#/complaints" className="font-medium underline">{LIST_TITLE[role]}</a>
       </div>
     </>
   )
 }
 
-function StudentsOnly() {
+/** For a page of another role. The API refuses these requests too. */
+function NotForYou({ title, children }) {
   return (
     <section>
       <a href="#/" className="text-sm underline">Home</a>
-      <h1 className="mt-2 text-3xl font-bold">Only students can report a problem</h1>
-      <p className="mt-4">Log in with a student account to send a complaint.</p>
+      <h1 className="mt-2 text-3xl font-bold">{title}</h1>
+      <p className="mt-4">{children}</p>
     </section>
   )
 }
@@ -81,7 +84,16 @@ function Pages({ user }) {
   const id = address.match(/^#\/complaints\/([\w-]+)$/)?.[1]
 
   // The keys start each page and each complaint empty, so old data never shows under a new title.
-  if (address === '#/report') return user.role === 'student' ? <ComplaintForm user={user} /> : <StudentsOnly />
+  if (address === '#/report') {
+    return user.role === 'student' ? <ComplaintForm user={user} /> : (
+      <NotForYou title="Only students can report a problem">Log in with a student account to send a complaint.</NotForYou>
+    )
+  }
+  if (address === '#/approvals') {
+    return user.role === 'admin' ? <ApprovalQueue /> : (
+      <NotForYou title="Only admins can approve repairs">Log in with an admin account to see what is waiting.</NotForYou>
+    )
+  }
   if (address === '#/complaints') return <ComplaintList key={page} role={user.role} page={page} onPage={setPage} />
   if (id) return <ComplaintDetail key={id} id={id} role={user.role} />
   return <Home role={user.role} />

@@ -16,3 +16,13 @@ export function Failure({ message, onRetry }) {
     </div>
   )
 }
+
+/** One line of a <dl>. A field without a value is left out. */
+export function Row({ label, children }) {
+  return children ? (
+    <div className="py-3 sm:grid sm:grid-cols-3 sm:gap-4">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words whitespace-pre-line sm:col-span-2">{children}</dd>
+    </div>
+  ) : null
+}

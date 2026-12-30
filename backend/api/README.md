@@ -63,7 +63,8 @@ There is no limit on wrong attempts yet. Add one before other people can reach t
 
 ## Approving a complaint
 
-There is no admin page yet. Log in as `a01@example.test`, read the queue and send a decision:
+Admins do this on the frontend's Approvals page. With `curl`, log in as `a01@example.test`, read the
+queue and send a decision:
 
 ```bash
 curl http://127.0.0.1:8080/api/v1/approvals -H "Authorization: Bearer $ADMIN_TOKEN"
