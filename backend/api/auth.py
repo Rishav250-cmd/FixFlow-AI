@@ -76,7 +76,7 @@ def read_token(token):
         return None
 
 
-# Who is asking. The endpoints use the four types at the end.
+# Who is asking. The endpoints use the four types below.
 
 def current_user(request: Request) -> dict:
     kind, _, token = request.headers.get("authorization", "").partition(" ")
@@ -100,6 +100,12 @@ def current_student(user: CurrentUser) -> dict:
     return user
 
 
+def current_technician(user: CurrentUser) -> dict:
+    if user["role"] != "technician":
+        raise ApiError("not_allowed", "Only technicians can do this.")
+    return user
+
+
 def current_admin(user: CurrentUser) -> dict:
     if user["role"] != "admin":
         raise ApiError("not_allowed", "Only admins can do this.")
@@ -107,6 +113,7 @@ def current_admin(user: CurrentUser) -> dict:
 
 
 CurrentStudent = Annotated[dict, Depends(current_student)]
+CurrentTechnician = Annotated[dict, Depends(current_technician)]
 CurrentAdmin = Annotated[dict, Depends(current_admin)]
 
 

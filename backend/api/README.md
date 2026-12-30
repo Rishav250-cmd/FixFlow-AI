@@ -5,7 +5,7 @@ The API between the frontend and the agents. The full agreement is in
 
 | Built | Not built yet |
 | --- | --- |
-| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision` | Every other endpoint in the contract |
+| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, `PATCH /complaints/{complaint_id}/status`, `POST /complaints/{complaint_id}/photos`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision` | Every other endpoint in the contract |
 
 ## Run it
 
@@ -80,6 +80,16 @@ curl http://127.0.0.1:8080/api/v1/approvals/APPROVAL_ID/decision -H "Authorizati
 
 If the hold ran out, the same slot is held again. If someone else has taken it, a new proposal with a
 `notice` appears in the queue.
+
+## Doing the repair
+
+The technician uses the frontend's "My jobs" page, or `PATCH /complaints/{complaint_id}/status`, to
+start and finish a job. All of it is in [jobs.py](jobs.py).
+
+1. Finishing first closes the booking with `complete_appointment`. If the next step fails, the
+   technician can send the request again.
+2. The complaint and its linked duplicates become `resolved`, in one transaction with the audit log.
+3. The students are told in the background, with up to 3 tries. If all fail, it is only logged.
 
 ## Restarts
 

@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 
-from mcp_servers.complaint.store import database
+from mcp_servers.complaint.store import as_json, database
 
 from .errors import ApiError, invalid_input
 
@@ -119,6 +119,12 @@ def link(request, photo_id):
     expires = int(time.time()) + LINK_SECONDS
     url = request.url_for("get_photo", photo_id=str(photo_id))
     return str(url.include_query_params(expires=expires, signature=sign(photo_id, expires)))
+
+
+def as_item(request, photo):
+    """One photo in the form of the contract. The row needs photo_id, kind and created_at."""
+    return as_json({"photo_id": photo["photo_id"], "kind": photo["kind"], "url": link(request, photo["photo_id"]),
+                    "created_at": photo["created_at"]})
 
 
 @router.get("/photos/{photo_id}")

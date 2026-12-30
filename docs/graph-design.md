@@ -403,9 +403,9 @@ they are not essential.
    Maintenance has the new tool `create_assignment`.
 2. **Count new jobs.** `get_technician_workload` still counts the seed file, so a new booking does
    not change a technician's workload.
-3. **Finish old bookings.** `get_active_reservation` returns a confirmed booking until
-   `complete_appointment` closes it. The status endpoint must call it when a job is done, or a
-   reopened complaint finds its old appointment and never gets a new one.
+3. **Finished bookings.** `get_active_reservation` returns a confirmed booking until
+   `complete_appointment` closes it. The status endpoint calls it when a job is done, so a
+   reopened complaint can get a new appointment.
 
 ## 10. Build order
 

@@ -4,13 +4,14 @@ import ComplaintDetail from './ComplaintDetail.jsx'
 import ComplaintForm from './ComplaintForm.jsx'
 import ComplaintList from './ComplaintList.jsx'
 import Login from './Login.jsx'
+import TechnicianJobs from './TechnicianJobs.jsx'
 import { getMe, isLoggedIn, isMock, logOut, watchOtherTabs, whenLoggedOut } from './api.js'
 import { LIST_TITLE } from './labels.js'
 import { BUTTON, Failure, QUIET_BUTTON } from './ui.jsx'
 
 const PURPOSE = {
   student: 'Report a problem and track its progress.',
-  technician: 'See the jobs assigned to you. Marking a job as done is not built yet.',
+  technician: 'See your jobs, start them and mark them as done.',
   admin: 'Approve the proposed repairs and see every complaint.',
 }
 
@@ -94,6 +95,7 @@ function Pages({ user }) {
       <NotForYou title="Only admins can approve repairs">Log in with an admin account to see what is waiting.</NotForYou>
     )
   }
+  if (address === '#/complaints' && user.role === 'technician') return <TechnicianJobs />
   if (address === '#/complaints') return <ComplaintList key={page} role={user.role} page={page} onPage={setPage} />
   if (id) return <ComplaintDetail key={id} id={id} role={user.role} />
   return <Home role={user.role} />

@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. Admins approve on the Approvals page. The technician, notification, audit log and dashboard endpoints are not built yet.
+A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. Admins approve on the Approvals page, and technicians start and finish their jobs. The notification, audit log and dashboard endpoints are not built yet.
 
 ### Prerequisites
 
@@ -281,7 +281,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Admins can approve or reject on the Approvals page. Without an API address, the pages run in demo mode: there is no login, they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
+Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Admins can approve or reject on the Approvals page. Technicians can start a job, add a photo and mark it as done. Without an API address, the pages run in demo mode: there is no login, they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
 
 ```
 VITE_API_URL=http://localhost:8080/api/v1

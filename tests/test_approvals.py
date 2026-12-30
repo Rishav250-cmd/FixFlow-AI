@@ -34,7 +34,9 @@ from tests.test_investigation_agent import answer
 SERVERS = (complaint_server, directory_server, maintenance_server, notification_server, scheduling_server)
 
 
-class TestApprovals(test_api.ApiCase):
+class ApprovalCase(test_api.ApiCase):
+    """The API with every real MCP server in process. It has no tests itself."""
+
     def setUp(self):
         super().setUp()
         folder = self.enterContext(tempfile.TemporaryDirectory())
@@ -121,6 +123,8 @@ class TestApprovals(test_api.ApiCase):
         asyncio.run(start_and_stop())
         self.stop_at = None
 
+
+class TestApprovals(ApprovalCase):
     # Approve, edit and reject
 
     def test_approve_books_the_slot_and_the_api_shows_it(self):

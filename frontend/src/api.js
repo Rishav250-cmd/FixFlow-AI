@@ -82,3 +82,13 @@ export const getApprovals = () => request('/approvals?page_size=100')
 /** For example decide(id, { action: 'approve' }). The booking follows a moment after the answer. */
 export const decide = (approvalId, decision) =>
   sendJson(`/approvals/${encodeURIComponent(approvalId)}/decision`, 'POST', decision)
+
+/** The status is in_progress or resolved. The note is only for resolved. */
+export const updateStatus = (id, status, note) =>
+  sendJson(`/complaints/${encodeURIComponent(id)}/status`, 'PATCH', { status, ...(note && { note }) })
+
+export function addAfterPhoto(id, file) {
+  const data = new FormData()
+  data.append('photo', file)
+  return request(`/complaints/${encodeURIComponent(id)}/photos`, { method: 'POST', body: data })
+}

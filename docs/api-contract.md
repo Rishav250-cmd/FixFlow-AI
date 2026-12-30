@@ -2,7 +2,8 @@
 
 This is the agreement between the React frontend and the FastAPI backend. Built so far:
 `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`,
-`GET /complaints/{complaint_id}`, `GET /approvals` and `POST /approvals/{approval_id}/decision`,
+`GET /complaints/{complaint_id}`, `PATCH /complaints/{complaint_id}/status`,
+`POST /complaints/{complaint_id}/photos`, `GET /approvals` and `POST /approvals/{approval_id}/decision`,
 see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
 [graph-design.md](graph-design.md) and [database.sql](database.sql).
 
@@ -267,6 +268,8 @@ Role: technician, own jobs only.
 ```json
 {"status": "resolved", "note": "Replaced the capacitor."}
 ```
+
+`note` has at most 500 characters.
 
 Only `assigned` to `in_progress` and `in_progress` to `resolved` are allowed. `note` is
 optional and is used only with `resolved`. When a job is resolved, the API:

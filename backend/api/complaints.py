@@ -178,9 +178,7 @@ def read_detail(request, user, complaint_id):
         "student_window": {"start": more["window_start"], "end": more["window_end"]} if row["window_start"] else None,
         "department": ({"department_id": row["department_id"], "name": row["department_name"]}
                        if row["department_id"] else None),
-        "photos": [as_json({"photo_id": photo["photo_id"], "kind": photo["kind"],
-                            "url": photo_storage.link(request, photo["photo_id"]),
-                            "created_at": photo["created_at"]}) for photo in photos],
+        "photos": [photo_storage.as_item(request, photo) for photo in photos],
         "duplicate_of": ({"complaint_id": row["duplicate_of"], "status": row["original_status"]}
                          if row["duplicate_of"] else None),
         **{field: more[field] for field in ("resolution_note", "resolved_at", "rating", "feedback", "cycle_id")},
