@@ -3,7 +3,8 @@
 This is the agreement between the React frontend and the FastAPI backend. Built so far:
 `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`,
 `GET /complaints/{complaint_id}`, `PATCH /complaints/{complaint_id}/status`,
-`POST /complaints/{complaint_id}/photos`, `GET /approvals` and `POST /approvals/{approval_id}/decision`,
+`POST /complaints/{complaint_id}/photos`, `GET /approvals`, `POST /approvals/{approval_id}/decision`,
+`GET /technicians` and `GET /technicians/{technician_id}/slots`,
 see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
 [graph-design.md](graph-design.md) and [database.sql](database.sql).
 
@@ -420,6 +421,8 @@ Role: admin. Optional filter: `department_id`. Response `200`, without pages:
 {"items": [{"technician_id": "T02", "name": "Technician 02", "department_id": "D01",
             "specialization": "Electrical", "availability": "available", "active_jobs": 1}]}
 ```
+
+`active_jobs` counts the shared database, so it includes the newest bookings.
 
 Errors: `not_allowed`, `service_down`.
 

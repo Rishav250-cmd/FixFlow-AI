@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
+import EditForm from './EditForm.jsx'
 import ReviewForm from './ReviewForm.jsx'
 import { decide, getApprovals } from './api.js'
 import { LEVEL, STATUS, formatPlace, formatRange, formatTime } from './labels.js'
 import { BUTTON, Failure, INPUT, QUIET_BUTTON, Row } from './ui.jsx'
 
+const CHECK_AGAIN = 10_000 // milliseconds. New proposals appear without pressing Refresh.
+
 // What the admin reads after each decision. The graph continues in the background.
 const DONE = {
   approve: 'is approved. The booking is being confirmed. If the time was just taken, a new proposal appears here.',
+  edit: 'is approved with your change. If the time was just taken, a new proposal appears here.',
   reject: 'is rejected. The student is told.',
   continue: 'continues with your answer. If the agents have a proposal, it appears here.',
   close: 'is closed. The student is told.',
@@ -38,6 +42,7 @@ function WithReason({ label, disabled, onSend }) {
 function Item({ item, onDecided }) {
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState('')
+  const [editing, setEditing] = useState(false)
   const { proposal } = item
   const needsHelp = item.kind === 'admin_review'
   const title = proposal.summary ?? item.description
@@ -86,8 +91,17 @@ function Item({ item, onDecided }) {
         <ReviewForm proposal={proposal} disabled={sending} onContinue={(values) => send({ action: 'continue', values })} />
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        {!needsHelp && (
-          <button type="button" disabled={sending} onClick={() => send({ action: 'approve' })} className={BUTTON}>Approve</button>
+        {editing && (
+          <EditForm reservation={proposal.reservation} disabled={sending} onCancel={() => setEditing(false)}
+            onSend={(change) => send({ action: 'edit', ...change })} />
+        )}
+        {!needsHelp && !editing && (
+          <>
+            <button type="button" disabled={sending} onClick={() => send({ action: 'approve' })} className={BUTTON}>Approve</button>
+            <button type="button" disabled={sending} onClick={() => setEditing(true)} className={QUIET_BUTTON}>
+              Change technician or time
+            </button>
+          </>
         )}
         <WithReason label={needsHelp ? 'Close' : 'Reject'} disabled={sending}
           onSend={(reason) => send({ action: needsHelp ? 'close' : 'reject', reason })} />
@@ -104,12 +118,20 @@ export default function ApprovalQueue() {
 
   useEffect(() => {
     let active = true
-    setFailure('')
     getApprovals()
-      .then((answer) => active && setQueue(answer))
+      .then((answer) => {
+        if (!active) return
+        setQueue(answer)
+        setFailure('')
+      })
       .catch((error) => active && setFailure(error.message))
     return () => { active = false }
   }, [attempt])
+
+  useEffect(() => {
+    const timer = setInterval(() => setAttempt((old) => old + 1), CHECK_AGAIN)
+    return () => clearInterval(timer)
+  }, [])
 
   // The old list stays until the new one is there, so half-filled forms of other complaints are kept.
   const reload = (text = '') => {

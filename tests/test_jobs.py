@@ -157,7 +157,8 @@ class TestJobs(test_approvals.ApprovalCase):
         self.update(complaint_id, "in_progress")
         self.assert_error(self.add_photo(complaint_id, b"not a photo"), 415, "photo_type")
         self.assert_error(self.add_photo(complaint_id, b"x" * (5 * 1024 * 1024 + 1)), 413, "photo_too_large")
-        self.assert_error(self.client.post(f"/api/v1/complaints/{complaint_id}/photos"), 422, "invalid_input", {"photo"})
+        self.assert_error(self.client.post(f"/api/v1/complaints/{complaint_id}/photos"), 422, "invalid_input",
+                          {"photo"})
         self.assertEqual(self.detail(complaint_id)["photos"], [])
 
     def test_an_old_job_without_a_booking_can_be_finished(self):

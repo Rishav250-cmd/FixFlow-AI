@@ -83,6 +83,12 @@ export const getApprovals = () => request('/approvals?page_size=100')
 export const decide = (approvalId, decision) =>
   sendJson(`/approvals/${encodeURIComponent(approvalId)}/decision`, 'POST', decision)
 
+export const getTechnicians = () => request('/technicians')
+
+/** Free times. The window is { window_start, window_end, duration_minutes }. */
+export const getSlots = (technicianId, window) =>
+  request(`/technicians/${encodeURIComponent(technicianId)}/slots?${new URLSearchParams(window)}`)
+
 /** The status is in_progress or resolved. The note is only for resolved. */
 export const updateStatus = (id, status, note) =>
   sendJson(`/complaints/${encodeURIComponent(id)}/status`, 'PATCH', { status, ...(note && { note }) })

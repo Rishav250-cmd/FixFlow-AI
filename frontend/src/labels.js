@@ -32,9 +32,12 @@ export const formatDate = (value) => DAY.format(new Date(value))
 
 export const formatTime = (value) => `${formatDate(value)}, ${TIME.format(new Date(value))}`
 
+/** Only the times, such as 14:00 to 14:30. */
+export const formatTimes = ({ start, end }) => `${TIME.format(new Date(start))} to ${TIME.format(new Date(end))}`
+
 export const formatRange = ({ start, end }) =>
   formatDate(start) === formatDate(end)
-    ? `${formatTime(start)} to ${TIME.format(new Date(end))}`
+    ? `${formatDate(start)}, ${formatTimes({ start, end })}`
     : `${formatTime(start)} to ${formatTime(end)}`
 
 export const formatPlace = ({ building_name, room_number }) =>

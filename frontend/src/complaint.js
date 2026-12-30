@@ -10,6 +10,9 @@ const CAMPUS_OFFSET = '+05:30'
 
 export const campusTime = (date, time) => `${date}T${time}:00${CAMPUS_OFFSET}`
 
+/** The day on campus as the date fields write it, such as 2027-01-04. */
+export const campusDate = (value) => new Date(new Date(value).getTime() + 330 * 60 * 1000).toISOString().slice(0, 10)
+
 /** Returns a message if this photo cannot be added, or null. */
 export function photoProblem(file, photosAlreadyAdded) {
   if (photosAlreadyAdded >= MAX_PHOTOS) return `You can add up to ${MAX_PHOTOS} photos.`

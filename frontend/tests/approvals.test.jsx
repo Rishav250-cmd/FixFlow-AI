@@ -136,3 +136,61 @@ test('other roles do not get the page', async () => {
   }
   expect(fetch.mock.calls.some(([url]) => url.includes('/approvals'))).toBe(false)
 })
+
+test('new proposals appear by themselves and keep what was typed', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const item = await open()
+    press(item, 'Reject')
+    fill(item, /Reason/, 'Half a sent')
+    answers[QUEUE] = list(ITEM, { ...ITEM, approval_id: 'new', complaint_id: 'CF-1202' })
+    vi.advanceTimersByTime(10_000)
+    expect(await screen.findByRole('listitem', { name: 'CF-1202' })).toBeTruthy()
+    expect(item.getByLabelText(/Reason/).value).toBe('Half a sent')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+// Change technician or time
+
+const person = (technician_id, department_id, availability, active_jobs) =>
+  ({ technician_id, name: `Technician ${technician_id.slice(1)}`, department_id, specialization: '', availability, active_jobs })
+const SLOT = { start: '2099-01-05T11:00:00+05:30', end: '2099-01-05T11:30:00+05:30' }
+const slotsOf = (id, day, next) => `/technicians/${id}/slots?${new URLSearchParams({
+  window_start: `${day}T18:30:00+00:00`, window_end: `${next}T18:30:00+00:00`, duration_minutes: 30 })}`
+
+test('an admin changes the technician and the time', async () => {
+  const reservation = { ...ITEM.proposal.reservation, start: '2099-01-04T14:00:00+05:30', end: '2099-01-04T14:30:00+05:30' }
+  answers[QUEUE] = list({ ...ITEM, proposal: { ...ITEM.proposal, reservation } })
+  answers['/technicians'] = { items: [person('T01', 'D01', 'available', 1), person('T02', 'D01', 'available', 5),
+    person('T03', 'D01', 'busy', 0), person('T04', 'D02', 'available', 0)] }
+  answers[slotsOf('T02', '2099-01-03', '2099-01-04')] = { items: [] }
+  answers[slotsOf('T01', '2099-01-03', '2099-01-04')] = { items: [] }
+  answers[slotsOf('T01', '2099-01-04', '2099-01-05')] = { items: [SLOT] }
+
+  const item = await open()
+  press(item, 'Change technician or time')
+  expect(await item.findByText('No free time on this day.')).toBeTruthy()
+  expect(item.getByRole('button', { name: 'Approve this change' }).disabled).toBe(true)
+  const names = [...item.getByLabelText('Technician').options].map((option) => option.textContent)
+  expect(names).toEqual(['Technician 01 (1 job)', 'Technician 02 (5 jobs)'])
+  fill(item, 'Technician', 'T01')
+  fill(item, 'Day', '2099-01-05')
+  await item.findByRole('option', { name: '11:00 to 11:30' })
+  fill(item, 'Free time', '0')
+  press(item, 'Approve this change')
+  await message(/approved with your change/)
+  expect(sent()).toEqual([[DECIDE, { action: 'edit', technician_id: 'T01', ...SLOT }]])
+})
+
+test('a change can be cancelled, and past days are refused', async () => {
+  answers['/technicians'] = { items: [person('T02', 'D01', 'available', 1)] }
+  const item = await open()
+  press(item, 'Change technician or time')
+  fill(item, 'Day', '2020-01-01')
+  expect((await item.findByRole('alert')).textContent).toBe('Please choose today or a later day.')
+  press(item, 'Cancel')
+  expect(item.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  expect(sent()).toEqual([])
+})
