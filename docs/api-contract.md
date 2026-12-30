@@ -1,8 +1,9 @@
 # API contract
 
 This is the agreement between the React frontend and the FastAPI backend. Built so far:
-`GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints` and
-`GET /complaints/{complaint_id}`, see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
+`POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`,
+`GET /complaints/{complaint_id}`, `GET /approvals` and `POST /approvals/{approval_id}/decision`,
+see [backend/api](../backend/api/README.md). The rest is still a design. Field names match
 [graph-design.md](graph-design.md) and [database.sql](database.sql).
 
 ## 1. Basics
@@ -25,7 +26,8 @@ This is the agreement between the React frontend and the FastAPI backend. Built 
 | Change status | No | Own jobs | No |
 | Approvals, audit log, dashboard | No | No | Yes |
 
-**How this is enforced:** the user ID and role come from the token, never from the request.
+**How this is enforced:** the user ID comes from the signed token, never from the request, and the
+role comes from the database, so a disabled account loses access at once.
 Each complaint query includes the owner, such as `WHERE complaint_id = ... AND student_id =
 ...`. Asking for someone else's complaint returns `404`, not `403`, so nobody can find out
 which IDs exist.
@@ -527,9 +529,7 @@ conversion, so the frontend only ever sees the first column.
 `end` is a reserved word in PostgreSQL, which is why the database uses `starts_at` and
 `ends_at`.
 
-Two values also differ until the MCP servers use the shared database:
+One value also differs until the Notification server uses the shared database:
 
-- **Reservation status:** the Scheduling server has `held`, `confirmed` and `cancelled`. The
-  database adds `expired` (a hold ran out) and `completed` (the job is done).
 - **Notification time:** the Notification server returns UTC without an offset, such as
   `2027-01-03 04:35:00`. The API must return it with one.

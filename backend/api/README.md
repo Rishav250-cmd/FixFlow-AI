@@ -5,36 +5,47 @@ The API between the frontend and the agents. The full agreement is in
 
 | Built | Not built yet |
 | --- | --- |
-| `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links | Login and every other endpoint in the contract |
+| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision` | Every other endpoint in the contract |
 
 ## Run it
 
-Start the database and all four MCP servers (8000 to 8003) first, as in the [main README](../../README.md#getting-started). Then, from the repository root:
+Start the database and all four MCP servers (8000 to 8003) first, as in the [main README](../../README.md#getting-started). Set `AUTH_SECRET` and `TEST_PASSWORD` in `.env`. Then, from the repository root:
 
 ```bash
-FIXFLOW_DEV_USER=S01 python -m backend.api.main
+python -m backend.api.set_test_passwords     # once, after loading the database
+python -m backend.api.main
 ```
 
+Log in, then send the `access_token` from the answer with each request:
+
 ```bash
-curl http://127.0.0.1:8080/api/v1/complaints \
+curl http://127.0.0.1:8080/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"email": "s01@example.test", "password": "your TEST_PASSWORD"}'
+TOKEN=...
+curl http://127.0.0.1:8080/api/v1/complaints -H "Authorization: Bearer $TOKEN" \
   -F "description=The tap keeps dripping" -F building_id=H02 -F room_number=214 -F photos=@tap.jpg
-curl http://127.0.0.1:8080/api/v1/complaints
-curl http://127.0.0.1:8080/api/v1/complaints/CF-1201
+curl http://127.0.0.1:8080/api/v1/complaints -H "Authorization: Bearer $TOKEN"
+curl http://127.0.0.1:8080/api/v1/complaints/CF-1201 -H "Authorization: Bearer $TOKEN"
 ```
 
 The 200 seed complaints belong to no student, so a student's list is empty until they submit
-something. Use `FIXFLOW_DEV_USER=A01` to see all complaints as an admin.
+something. Log in as `a01@example.test` to see all complaints as an admin.
 
-## The temporary user
+## Login and roles
 
-There is no login until Day 6. `FIXFLOW_DEV_USER` makes every request from this computer count
-as that user, **without a password**. It is only for local development:
+`POST /auth/login` checks the email and password and returns a token, which the browser sends with
+every other request. All of it is in [auth.py](auth.py).
 
-- It is off by default, and then every request gets `401 not_logged_in`.
-- Requests from other computers are refused.
-- The role is read from the database, so the access rules are the real ones.
+- **Passwords** are stored only as `scrypt` hashes, each with its own salt.
+- **Tokens** are signed with `AUTH_SECRET` from `.env` and last 8 hours. They hold only the user ID.
+  Changing `AUTH_SECRET` logs everyone out.
+- **Roles** are read from the database for each request. A disabled account loses access at once.
+- **Test accounts** are the synthetic students (`s01` to `s10`), technicians (`t01` to `t15`) and admins
+  (`a01`, `a02`), all `@example.test`. They have no password until you run `set_test_passwords`.
 
-All of it is in [dev_user.py](dev_user.py), which the real login will replace.
+There is no limit on wrong attempts yet. Add one before other people can reach the API.
+
+`GET /approvals` and the decision route accept only admins.
 
 ## What happens to a new complaint
 
@@ -45,13 +56,38 @@ All of it is in [dev_user.py](dev_user.py), which the real login will replace.
 
 | Stage afterwards | Meaning |
 | --- | --- |
-| `awaiting_approval` | A new problem. A slot is held for 15 minutes, but nothing is booked. Admins cannot approve it yet. |
-| `done` | A duplicate. It is linked to the original and the student is told. |
-| `needs_admin_review` | The AI was unsure. Admins cannot answer this yet. |
-| `failed` | An error, a server that is down, or the API stopped before the run ended. It cannot be retried yet. |
+| `awaiting_approval` | A new problem. A slot is held for 15 minutes, but nothing is booked until an admin approves. |
+| `done` | Booked, rejected, or a duplicate that is linked to the original. The student is told. |
+| `needs_admin_review` | The AI was unsure. An admin fills in the answer or closes the complaint. |
+| `failed` | An error, or a server that is still down after 3 tries. It cannot be retried yet. |
 
-Run only one copy of the API. At start it marks unfinished and waiting runs as `failed`, because
-they are kept in memory only. Photo links work only with the copy that made them.
+## Approving a complaint
+
+There is no admin page yet. Log in as `a01@example.test`, read the queue and send a decision:
+
+```bash
+curl http://127.0.0.1:8080/api/v1/approvals -H "Authorization: Bearer $ADMIN_TOKEN"
+curl http://127.0.0.1:8080/api/v1/approvals/APPROVAL_ID/decision -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" -d '{"action": "approve"}'
+```
+
+1. The API saves the decision in `approvals` and a `decision_made` row in `audit_log`, in one
+   transaction. A second decision gets `already_decided`.
+2. The answer `202` is sent, and the graph continues in the background.
+3. The Scheduling server reads the saved approval itself and confirms the booking. The complaint
+   becomes `assigned` and shows the appointment.
+
+If the hold ran out, the same slot is held again. If someone else has taken it, a new proposal with a
+`notice` appears in the queue.
+
+## Restarts
+
+Each step of a run is saved in PostgreSQL, in the schema `langgraph`. When the API starts, waiting
+runs keep waiting and interrupted ones continue. Repeating a step does not book, assign or tell
+anyone twice. Only a run that stopped before its first step was saved becomes `failed`.
+
+Run only one copy of the API. A second copy would continue the same runs again when it starts. Photo
+links work only with the copy that made them.
 
 ## Photos
 
@@ -68,7 +104,7 @@ A damaged photo gets `photo_type`. A photo over 50 million pixels gets `photo_to
 ## Tests
 
 ```bash
-TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api
+TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api tests.test_approvals
 ```
 
 They create their own database and delete it afterwards. The LLM is faked.

@@ -9,7 +9,7 @@ from langgraph.types import Command
 
 from backend.agents.scheduling import ToolError
 from backend.orchestrator import graph as orchestrator
-from backend.orchestrator.graph import DIAGRAM, NotBuiltYet, build_graph, diagram
+from backend.orchestrator.graph import DIAGRAM, build_graph, diagram
 from mcp_servers.directory.server import list_departments
 from tests import test_investigation_agent, test_routing_agent
 from tests.test_analysis_agent import scripted
@@ -61,6 +61,12 @@ class Campus:
         if name == "reserve_appointment_slot":
             self.hold = {"reservation_id": "R-1", "status": "held", **arguments}
             return self.hold
+        if name == "confirm_appointment":
+            self.hold = {**self.hold, "status": "confirmed"}
+            return self.hold
+        if name == "create_assignment":
+            return {"assignment_id": "J-1", **arguments, "decided_by": "A01",
+                    "recipients": {"S01": "s01@example.test", "T01": "t01@example.test"}}
         if name == "cancel_reservation":
             self.hold = {"status": "none"}
         return arguments
@@ -86,18 +92,21 @@ class TestGraph(unittest.IsolatedAsyncioTestCase):
         return saved.values
 
     def replace(self, name, *results):
-        """Put a working node in the place of a placeholder, to test the arrows around it."""
+        """Put a simple node in the place of a real one, to test the arrows around it."""
         node = AsyncMock(side_effect=results)
 
-        async def step(state):
+        async def step(state, **_):
             return await node(state)
 
         self.enterContext(patch.object(orchestrator, name, step))
         return node
 
+    def assert_nothing_assigned(self):
+        self.assertNotIn("create_assignment", self.campus.names())
+
     def assert_nothing_booked(self):
         self.assertNotIn("confirm_appointment", self.campus.names())
-        self.assertNotIn("create_assignment", self.campus.names())
+        self.assert_nothing_assigned()
 
     # Normal path
 
@@ -164,13 +173,101 @@ class TestGraph(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.steps[-3:], ["schedule", "confirm", "follow_up"])
         self.assertNotIn("reserve_appointment_slot", campus.names())
 
-    async def test_placeholders_stop_the_run(self):
-        for answer in (APPROVE, {"action": "reject", "reason": "No"}):
-            with self.subTest(action=answer["action"]):
-                await self.start(FAN, ROUTE)
-                with self.assertRaises(NotBuiltYet):
-                    await self.resume(**answer)
-                self.assert_nothing_booked()
+    # The steps after the decision
+
+    def sent(self, name):
+        return [arguments for tool, arguments in self.campus.calls if tool == name]
+
+    async def test_approve_books_the_held_slot_and_tells_both_people(self):
+        await self.start(FAN, ROUTE)
+        self.campus.calls.clear()
+        state = await self.resume(**APPROVE)
+        self.assertEqual((self.waiting, state["outcome"]), ((), "assigned"))
+        self.assertEqual(self.campus.names(), [
+            "get_active_reservation", "confirm_appointment", "create_assignment", "create_in_app_notification",
+            "send_email_notification", "create_in_app_notification", "send_email_notification", "set_follow_up_plan"])
+        self.assertEqual(state["assignment"], {"reservation_id": "R-1", "technician_id": "T01", "decided_by": "A01",
+                                               "start": APPROVE["start"], "end": APPROVE["end"]})
+        self.assertEqual({(message["event_id"], message["recipient_id"], message["email"])
+                          for message in self.sent("send_email_notification")},
+                         {("assigned-R-1", "S01", "s01@example.test"), ("assigned-R-1", "T01", "t01@example.test")})
+
+    async def test_the_deadline_depends_on_the_priority(self):
+        for priority, due in (("high", "2030-01-04T15:30:00+05:30"), ("medium", "2030-01-06T10:00:00+05:30"),
+                              ("low", "2030-01-10T10:00:00+05:30")):
+            with self.subTest(priority=priority):
+                await self.start(FAN, test_routing_agent.answer("D01", priority=priority))
+                await self.resume(**APPROVE)
+                self.assertEqual(self.sent("set_follow_up_plan"), [{
+                    "complaint_id": "CF-1201", "cycle_id": "1", "due_at": due, "remind_at": APPROVE["end"],
+                    "reminder_recipient_id": "T01", "escalation_recipient_id": "A01"}])
+
+    async def test_edit_swaps_the_hold_for_the_chosen_slot(self):
+        await self.start(FAN, ROUTE)
+        chosen = {"technician_id": "T02", "start": "2030-01-05T09:00:00+05:30", "end": "2030-01-05T09:30:00+05:30"}
+        state = await self.resume(**{**APPROVE, **chosen, "action": "edit"})
+        self.assertEqual(self.sent("cancel_reservation"), [{"reservation_id": "R-1"}])
+        self.assertEqual(self.sent("reserve_appointment_slot")[-1], {"complaint_id": "CF-1201", **chosen})
+        self.assertEqual({key: state["assignment"][key] for key in chosen}, chosen)
+
+    async def test_an_expired_hold_is_renewed_for_the_same_slot(self):
+        await self.start(FAN, ROUTE)
+        self.campus.hold = {"status": "none"}
+        state = await self.resume(**APPROVE)
+        self.assertEqual(self.sent("reserve_appointment_slot")[-1], {
+            "complaint_id": "CF-1201", **{key: APPROVE[key] for key in ("technician_id", "start", "end")}})
+        self.assertEqual((state["outcome"], self.sent("cancel_reservation")), ("assigned", []))
+
+    async def test_a_slot_that_cannot_be_booked_needs_a_new_approval(self):
+        await self.start(FAN, ROUTE)
+        self.campus.errors["confirm_appointment"] = ToolError("A live hold is required")
+        await self.resume(**APPROVE)
+        self.assertEqual((self.steps, self.waiting), (["approval", "confirm", "schedule"], ("approval",)))
+        self.assertIn("could not be booked", self.question["notice"])
+        self.assert_nothing_assigned()
+        del self.campus.errors["confirm_appointment"]
+        self.assertEqual((await self.resume(**APPROVE))["outcome"], "assigned")
+
+    async def test_a_missing_approval_stops_the_run(self):
+        await self.start(FAN, ROUTE)
+        self.campus.errors["confirm_appointment"] = ToolError("Matching admin approval is required")
+        with self.assertRaisesRegex(ToolError, "approval"):
+            await self.resume(**APPROVE)
+        self.assert_nothing_assigned()
+
+    async def test_an_outage_during_confirm_does_not_book_twice(self):
+        await self.start(FAN, ROUTE)
+        real, tries = self.campus.__class__.__call__, []
+
+        async def flaky(campus, name, **arguments):
+            if name == "create_assignment" and not tries:
+                tries.append(name)
+                campus.calls.append((name, arguments))
+                raise ConnectionError("down")
+            return await real(campus, name, **arguments)
+
+        with patch.object(Campus, "__call__", flaky), patch("asyncio.sleep", AsyncMock()):
+            state = await self.resume(**APPROVE)
+        self.assertEqual(state["outcome"], "assigned")
+        self.assertEqual((len(self.sent("confirm_appointment")), len(self.sent("create_assignment"))), (1, 2))
+
+    async def test_reject_releases_the_hold_and_tells_the_student(self):
+        await self.start(FAN, ROUTE)
+        self.campus.calls.clear()
+        state = await self.resume(action="reject", reason="Not a hostel problem")
+        self.assertEqual(state["outcome"], "rejected")
+        self.assertEqual(self.campus.calls, [
+            ("get_active_reservation", {"complaint_id": "CF-1201"}), ("cancel_reservation", {"reservation_id": "R-1"}),
+            ("close_complaint", {"complaint_id": "CF-1201", "reason": "Not a hostel problem"}),
+            ("create_in_app_notification", {"event_id": "closed-CF-1201-1", "complaint_id": "CF-1201",
+                                            "recipient_id": "S01", "kind": "status_update"})])
+
+    async def test_closing_from_a_review_uses_that_reason(self):
+        await self.start("?", "?")
+        state = await self.resume(action="close", reason="Spam")
+        self.assertEqual((state["outcome"], self.sent("close_complaint")),
+                         ("rejected", [{"complaint_id": "CF-1201", "reason": "Spam"}]))
+        self.assertEqual(self.sent("cancel_reservation"), [])
 
     # Duplicate path
 

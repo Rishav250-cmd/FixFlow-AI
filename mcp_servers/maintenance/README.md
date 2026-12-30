@@ -1,8 +1,9 @@
 # Maintenance MCP server
 
 The server reads synthetic complaints and technicians from `data/seed/`. Each
-complaint is one job, identified by its existing `complaint_id`. All three tools
-are read-only and can run independently of the agents and database.
+complaint is one job, identified by its existing `complaint_id`. The first three tools
+are read-only and need no database. `create_assignment` writes to the shared
+PostgreSQL database.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
@@ -12,31 +13,31 @@ are read-only and can run independently of the agents and database.
 
 A complaint counts toward workload once when its assigned technician matches and
 its status is `assigned` or `in_progress`. A known technician with no active jobs
-has a workload of zero.
+has a workload of zero. These tools do not see jobs made by `create_assignment` yet.
 
 The four statuses are `registered`, `assigned`, `in_progress` and `resolved`, as in the
 database.
 
-## Proposed tool
+## Creating a job
 
-**Proposed, not built, to be confirmed by Krishna.** It needs the shared database, because
-the current tools only read the seed files.
+The graph calls this tool after an admin has approved the booking. It needs `DATABASE_URL` in
+`.env`. Its name and fields are still to be confirmed by Krishna.
 
 | Tool | Purpose | Arguments | Result |
 | --- | --- | --- | --- |
 | `create_assignment` | Create the job after a booking is confirmed, and set the complaint to `assigned` | `reservation_id` (text) | `assignment_id`, `reservation_id`, `decided_by` (the admin who approved) and `recipients` (user IDs mapped to email addresses) |
 
-It must refuse a reservation that is not `confirmed`. Calling it again with the same
-reservation returns the same assignment.
+It refuses a reservation that is not `confirmed`. Calling it again with the same reservation
+returns the same assignment.
 
 ## Run in VS Code
 
 Open a PowerShell terminal in the repository root. On a fresh checkout, set up
-Python 3.11+ and the project's pinned MCP dependency for this server:
+Python 3.11+ and the project's pinned packages:
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "mcp==1.30.0"
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 With that environment ready, run the tests and start the server:

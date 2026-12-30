@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import { getComplaint } from './api.js'
-import { LEVEL, RESOLUTION, STATUS, formatPlace, formatRange, formatTime, progress } from './labels.js'
+import { LEVEL, LIST_TITLE, RESOLUTION, STATUS, formatPlace, formatRange, formatTime, progress } from './labels.js'
 import { Failure, QUIET_BUTTON } from './ui.jsx'
 
 /** One line of the page. A field without a value is left out. */
@@ -35,7 +35,7 @@ function DuplicateOf({ original }) {
   )
 }
 
-export default function ComplaintDetail({ id }) {
+export default function ComplaintDetail({ id, role }) {
   const [complaint, setComplaint] = useState(null)
   const [failure, setFailure] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -50,7 +50,7 @@ export default function ComplaintDetail({ id }) {
     return () => { active = false }
   }, [id, attempt])
 
-  const back = <a href="#/complaints" className="text-sm underline">My complaints</a>
+  const back = <a href="#/complaints" className="text-sm underline">{LIST_TITLE[role]}</a>
   const reload = () => setAttempt(attempt + 1)
 
   if (failure?.code === 'not_found') {
@@ -87,9 +87,9 @@ export default function ComplaintDetail({ id }) {
         <Row label="Result">{RESOLUTION[complaint.resolution]}</Row>
         <Row label="Note">{complaint.resolution_note}</Row>
         <Row label="Resolved">{complaint.resolved_at && formatTime(complaint.resolved_at)}</Row>
-        <Row label="What you wrote">{complaint.description}</Row>
+        <Row label={role === 'student' ? 'What you wrote' : 'Description'}>{complaint.description}</Row>
         <Row label="Reported">{formatTime(complaint.created_at)}</Row>
-        <Row label="You are free">{complaint.student_window && formatRange(complaint.student_window)}</Row>
+        <Row label={role === 'student' ? 'You are free' : 'Student is free'}>{complaint.student_window && formatRange(complaint.student_window)}</Row>
         <Row label="Appointment">
           {appointment
             ? `${formatRange(appointment)} with ${appointment.technician_name}`

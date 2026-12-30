@@ -193,14 +193,14 @@ fixflow/
 
 ## Getting started
 
-Login, most API endpoints and the last steps of the agent graph (admin approval, booking and follow-up) are not built yet. These steps run what exists today: the MCP servers, the database, the complaint endpoints, the demo agents, the tests and the student pages.
+A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. There is no admin page yet, so admins approve through the API. The technician, notification, audit log and dashboard endpoints are not built yet.
 
 ### Prerequisites
 
 - Python 3.11 or later
 - Node.js 20.19 or later in the 20.x line, or 22.12 or later
 - A Gemini API key from Google AI Studio, for running the agents live and for the Complaint server
-- Docker, only for the Complaint server's database
+- Docker, only for the local database
 
 ### 1. Clone the repository
 
@@ -217,7 +217,7 @@ Run every Python command from the repository root.
 python3 -m venv .venv
 source .venv/bin/activate        # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env             # then set GOOGLE_API_KEY and check DATABASE_URL
+cp .env.example .env             # then fill in the empty values and check DATABASE_URL
 ```
 
 ### 3. Run the demo agents
@@ -232,7 +232,14 @@ Each agent starts its own MCP server and prints every tool call. See [playground
 
 ### 4. Start the MCP servers
 
-Run each server in its own terminal:
+The servers share one database. Start it and load the sample data once:
+
+```bash
+docker compose up -d --wait
+python -m mcp_servers.complaint.load_database
+```
+
+Then run each server in its own terminal:
 
 ```bash
 python -m mcp_servers.maintenance.server     # http://127.0.0.1:8000/mcp
@@ -241,22 +248,18 @@ python -m mcp_servers.notification.server    # http://127.0.0.1:8002/mcp
 python -m mcp_servers.complaint.server       # http://127.0.0.1:8003/mcp
 ```
 
-The Complaint server needs the database. Start it and load the sample data once, before the server:
-
-```bash
-docker compose up -d --wait
-python -m mcp_servers.complaint.load_database
-```
-
 The Campus Directory server runs over stdio, so the agents that use it start it themselves. See [mcp_servers/directory/README.md](mcp_servers/directory/README.md).
 
 ### 5. Start the API
 
-The API needs the database and all four MCP servers. There is no login yet, so set the temporary development user for this one command:
+The API needs the database, all four MCP servers, and `AUTH_SECRET` and `TEST_PASSWORD` in `.env`. Give the synthetic accounts their password once, then start the API:
 
 ```bash
-FIXFLOW_DEV_USER=S01 python -m backend.api.main     # http://127.0.0.1:8080/api/v1
+python -m backend.api.set_test_passwords
+python -m backend.api.main     # http://127.0.0.1:8080/api/v1
 ```
+
+Log in with your `TEST_PASSWORD` and one of these emails: `s01@example.test` to `s10@example.test` (students), `t01@example.test` to `t15@example.test` (technicians), `a01@example.test` or `a02@example.test` (admins).
 
 See [backend/api/README.md](backend/api/README.md) for examples and limits.
 
@@ -268,7 +271,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Without an API address, the pages run in demo mode: they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
+Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Without an API address, the pages run in demo mode: there is no login, they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
 
 ```
 VITE_API_URL=http://localhost:8080/api/v1
@@ -283,12 +286,13 @@ Open the frontend at `http://localhost:5173`, not `127.0.0.1`, because the API a
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | The Gemini model for the agents, `gemini-3.5-flash-lite` in `.env.example`. If it is empty, the code uses `gemini-3.8-flash`. |
-| `DATABASE_URL` | PostgreSQL database with pgvector, used by the Complaint server and the API |
-| `FIXFLOW_DEV_USER` | Temporary, for local development only. The user the API treats as logged in, such as `S01`. Off by default. |
+| `DATABASE_URL` | PostgreSQL database with pgvector, used by the API and all four MCP servers above. The API also keeps paused graph runs there. |
+| `AUTH_SECRET` | Signs the login tokens. At least 32 random characters. The API does not start without it. |
+| `TEST_PASSWORD` | The password for all synthetic accounts, used by `backend.api.set_test_passwords` |
 | `FIXFLOW_PHOTO_DIR` | Optional. Where the API stores photos. The default is `data/uploads/`, which Git ignores. |
 | `VITE_API_URL` | Optional, in `frontend/.env.local`. The API's address. Without it, the frontend uses mock data. |
 
-The email and login variables will be added to `.env.example` with the features that need them.
+The email variables will be added to `.env.example` with the features that need them.
 
 Never commit your `.env` file.
 
@@ -328,7 +332,7 @@ npm test
 npm run build
 ```
 
-The tests need no API key. The Complaint server and API tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
+The tests need no API key. The database, Scheduling, Maintenance, approval and API tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
 
 ### Live check of the Complaint Analysis agent
 

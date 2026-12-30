@@ -2,9 +2,11 @@
 
 This guide covers the Maintenance, Scheduling and Notification MCP servers,
 the Scheduling and Follow-up agents, and the periodic follow-up worker.
-The local checks use synthetic data. The main graph and FastAPI approval
-endpoint are still placeholders. The Complaint MCP server exists, but the
-follow-up worker is not connected to it yet.
+The local checks use synthetic data. The main graph and the approval endpoint
+now use these servers, so the steps under "Scheduling and admin approval" are
+built. See [graph-design.md](graph-design.md) and
+[backend/api](../backend/api/README.md). The follow-up worker is not connected
+to the Complaint MCP server yet.
 
 ## Start the services
 
@@ -20,8 +22,9 @@ terminal using Python 3.11+ and the project's pinned MCP SDK:
 The standalone Scheduling client starts Campus Directory over stdio with
 `python -m mcp_servers.directory.server`. It supports
 `FIXFLOW_MAINTENANCE_URL` and `FIXFLOW_SCHEDULING_URL`. The Follow-up client
-supports `FIXFLOW_NOTIFICATION_URL`. Set endpoints on the client or worker,
-and database paths on the respective server. For a shared deployment,
+supports `FIXFLOW_NOTIFICATION_URL`. Set endpoints on the client or worker.
+All three servers read `DATABASE_URL` from `.env`. The notification inbox is
+still a SQLite file, set with `FIXFLOW_NOTIFICATION_DB`. For a shared deployment,
 configure authenticated service access and durable storage before connecting
 live campus data.
 
@@ -47,23 +50,21 @@ live campus data.
    student window or manual scheduling. Route `needs_review` to admin
    review of the existing hold. For `already_confirmed`, reconcile the
    existing appointment and downstream effects using its reservation ID.
-4. On approval, the authenticated admin endpoint should persist a trusted
-   record for the exact hold. Connect Scheduling's
-   `read_admin_approval(reservation_id)` to that store. Return
-   `approval_id`, `decision="approved"`, `reservation_id`, `complaint_id`,
-   `technician_id`, `start` and `end`. Use the returned slot strings as-is
-   for matching. Then call `confirm_appointment(reservation_id)`. If an
-   admin rejects or edits the proposal, use `cancel_reservation` and obtain
-   a fresh approval for a new hold. An expired hold also needs a new
-   proposal and approval.
-5. After confirmation, create the assignment in the authoritative job or
-   complaint store. The current Maintenance tools are read-only. Use the
-   reservation ID to make this write retry-safe. Then publish a stable event
-   for the confirmed assignment and connect Notification's
-   `read_confirmed_assignment(event_id)` to it. The record must contain
+4. On approval, the authenticated admin endpoint saves the decision in the
+   `approvals` table. Scheduling's `read_admin_approval(reservation_id)`
+   reads it there and returns `approval_id`, `decision="approved"`, `reservation_id`, `complaint_id`,
+   `technician_id`, `start` and `end`. Then the graph calls
+   `confirm_appointment(reservation_id)`. The approval is for a complaint,
+   technician and time, not for one hold. After an edit, or when the hold has
+   expired, the graph holds the approved slot again and confirms it. If the
+   slot is taken, the admin gets a new proposal. A rejection cancels the hold.
+5. After confirmation, Maintenance's `create_assignment(reservation_id)` saves
+   the job. A repeat returns the same job. The event ID is
+   `assigned-<reservation_id>`. Notification's
+   `read_confirmed_assignment(event_id)` finds the job in PostgreSQL and returns
    `event_id`, `complaint_id`, `status="confirmed"`, `approval_id` and
-   `recipients` (recipient IDs mapped to their email addresses). Send
-   `kind="assignment_confirmed"` using the same event ID on retries.
+   `recipients` (recipient IDs mapped to their email addresses). The graph sends
+   `kind="assignment_confirmed"` with the same event ID on retries.
    This lets a resumed run recover from a failure after booking without
    creating a second booking, assignment or notification.
 
@@ -92,6 +93,8 @@ live campus data.
 
 ## Verification before the pull request
 
+These are the results from before the graph was connected.
+
 Run the suite from the repository root in VS Code PowerShell:
 
 ```powershell
@@ -117,9 +120,7 @@ Run the suite from the repository root in VS Code PowerShell:
   returned `scheduling_result.status="no_slot"`. The follow-up node
   returned `follow_up_result.action="no_action"` for a resolved complaint.
 
-After Rishav wires the graph and stores, verify that an admin can approve
-and resume the exact unexpired hold, that rejection and expiry recover
-correctly, and that an interrupted run can resume without duplicate
-assignments or notices. Also test that resolving a live complaint prevents
-a later worker dispatch. Hosted service startup, real email and the final
-API-to-graph workflow were outside the local verification.
+`tests/test_approvals.py` now checks approval, edit, rejection, expired holds and
+interrupted runs, without duplicate assignments or notices. Still to test:
+resolving a live complaint prevents a later worker dispatch, hosted service
+startup and real email.

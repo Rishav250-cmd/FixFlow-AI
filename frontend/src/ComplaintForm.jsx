@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { createComplaint, getBuildings, getMe } from './api.js'
+import { createComplaint, getBuildings } from './api.js'
 import { MAX_DESCRIPTION, MAX_PHOTOS, PHOTO_TYPES, findProblems, photoProblem, toFormData } from './complaint.js'
-import { BUTTON, Failure } from './ui.jsx'
+import { BUTTON, Failure, INPUT } from './ui.jsx'
 
-const EMPTY = { description: '', building_id: '', room_number: '', date: '', from: '', to: '' }
-const INPUT = 'mt-1 w-full rounded-md border border-slate-400 bg-white px-3 py-2 disabled:bg-slate-100'
+const EMPTY = { description: '', date: '', from: '', to: '' }
 
 function Problem({ id, children }) {
   return children ? <p id={id} className="mt-1 text-sm text-red-700">{children}</p> : null
@@ -28,8 +27,9 @@ function Photo({ file, onRemove, disabled }) {
   )
 }
 
-export default function ComplaintForm() {
-  const [form, setForm] = useState(EMPTY)
+/** The building and room start as the ones in the student's account. */
+export default function ComplaintForm({ user }) {
+  const [form, setForm] = useState({ ...EMPTY, building_id: user.building_id ?? '', room_number: user.room_number ?? '' })
   const [photos, setPhotos] = useState([])
   const [buildings, setBuildings] = useState([])
   const [problems, setProblems] = useState({})
@@ -40,14 +40,8 @@ export default function ComplaintForm() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getBuildings(), getMe()])
-      .then(([list, me]) => {
-        if (!active) return
-        setBuildings(list.items)
-        // Do not overwrite a building the student has already chosen.
-        setForm((old) => old.building_id ? old
-          : { ...old, building_id: me.building_id ?? '', room_number: me.room_number ?? '' })
-      })
+    getBuildings()
+      .then((list) => active && setBuildings(list.items))
       .catch((error) => active && setFailure(error.message))
     return () => { active = false }
   }, [])

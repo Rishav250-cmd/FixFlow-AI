@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getComplaints } from './api.js'
-import { STATUS, formatDate, formatPlace, progress } from './labels.js'
+import { LIST_TITLE, STATUS, formatDate, formatPlace, progress } from './labels.js'
 import { BUTTON, Failure, QUIET_BUTTON } from './ui.jsx'
 
 const PAGE_SIZE = 10
 
 /** The page number lives in App, so it is still the same after opening a complaint and going back. */
-export default function ComplaintList({ page, onPage }) {
+export default function ComplaintList({ role, page, onPage }) {
   const [result, setResult] = useState(null)
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -27,16 +27,19 @@ export default function ComplaintList({ page, onPage }) {
     <section>
       <a href="#/" className="text-sm underline">Home</a>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">My complaints</h1>
-        <a href="#/report" className={BUTTON}>Report a problem</a>
+        <h1 className="text-3xl font-bold">{LIST_TITLE[role]}</h1>
+        {role === 'student' && <a href="#/report" className={BUTTON}>Report a problem</a>}
       </div>
 
       {failure && (
         <div className="mt-6"><Failure message={failure} onRetry={() => setAttempt(attempt + 1)} /></div>
       )}
-      {!result && !failure && <p role="status" className="mt-6 text-slate-600">Loading your complaints…</p>}
+      {!result && !failure && <p role="status" className="mt-6 text-slate-600">Loading complaints…</p>}
       {result?.total === 0 && (
-        <p className="mt-6 text-slate-600">You have no complaints yet. When you report a problem, it appears here.</p>
+        <p className="mt-6 text-slate-600">
+          {role === 'student' ? 'You have no complaints yet. When you report a problem, it appears here.'
+            : 'There is nothing here yet.'}
+        </p>
       )}
 
       {result?.items.length > 0 && (
