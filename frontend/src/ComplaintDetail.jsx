@@ -4,17 +4,7 @@
 import { useEffect, useState } from 'react'
 import { getComplaint } from './api.js'
 import { LEVEL, LIST_TITLE, RESOLUTION, STATUS, formatPlace, formatRange, formatTime, progress } from './labels.js'
-import { Failure, QUIET_BUTTON } from './ui.jsx'
-
-/** One line of the page. A field without a value is left out. */
-function Row({ label, children }) {
-  return children ? (
-    <div className="py-3 sm:grid sm:grid-cols-3 sm:gap-4">
-      <dt className="text-sm font-medium text-slate-600">{label}</dt>
-      <dd className="break-words whitespace-pre-line sm:col-span-2">{children}</dd>
-    </div>
-  ) : null
-}
+import { Failure, QUIET_BUTTON, Row } from './ui.jsx'
 
 /** The original may belong to another student. Then its number is shown, but there is nothing to open. */
 function DuplicateOf({ original }) {

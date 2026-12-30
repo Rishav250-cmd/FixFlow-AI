@@ -598,7 +598,7 @@ class TestComplaintApi(ApiCase):
         self.assertTrue(set(ids) <= {item["complaint_id"] for item in found["items"]})
         for item in found["items"]:
             self.assertEqual([item[name] for name in filters], ["registered", "H02", "Electrical", "awaiting_approval"])
-        self.assertEqual(self.get("/complaints", priority="high", status="registered").json()["total"], 0)
+        self.assertEqual(self.get("/complaints", priority="low", status="registered").json()["total"], 0)
 
     def test_bad_filters(self):
         for name, value in (("status", "closed"), ("category", "x"), ("priority", "urgent"), ("workflow_stage", "x"),

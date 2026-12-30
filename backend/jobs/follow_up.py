@@ -1,12 +1,20 @@
-"""Run Phase 5 follow-up checks periodically or as a one-shot scheduled job."""
+"""Send reminders and escalations for real complaints, periodically or as a one-shot scheduled job.
+
+It runs outside the graph, which only saves the plan. See docs/graph-design.md, section 8.
+"""
 
 import argparse
 import asyncio
 import logging
 from collections import Counter
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 from backend.agents.follow_up import check_follow_up
 from backend.agents.follow_up_client import notification_client
+
+from .complaint_cases import ComplaintCases
 
 
 log = logging.getLogger(__name__)
@@ -48,17 +56,20 @@ async def run_periodically(source, interval_seconds=60, *, connect=notification_
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--demo", required=True, action="store_true",
-                        help="Use the local synthetic case store until Complaint MCP is connected.")
+    parser.add_argument("--demo", action="store_true",
+                        help="Use the local synthetic case store instead of the real complaints.")
     parser.add_argument("--once", action="store_true", help="Run one scan and exit.")
     parser.add_argument("--interval-seconds", type=int, default=60)
     args = parser.parse_args()
     if args.interval_seconds <= 0:
         parser.error("--interval-seconds must be positive")
 
-    from playground.follow_up_cases import DemoCases
+    if args.demo:
+        from playground.follow_up_cases import DemoCases
 
-    source = DemoCases()
+        source = DemoCases()
+    else:
+        source = ComplaintCases()
     if args.once:
         counts = await scan_once(source)
         return 1 if counts["failed"] else 0
@@ -66,7 +77,10 @@ async def main():
 
 
 if __name__ == "__main__":
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    for name in ("httpx", "mcp"):  # they log every single request
+        logging.getLogger(name).setLevel(logging.WARNING)
     try:
         raise SystemExit(asyncio.run(main()))
     except KeyboardInterrupt:

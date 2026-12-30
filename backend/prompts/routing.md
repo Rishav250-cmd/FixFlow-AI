@@ -26,8 +26,7 @@ list.
 - `medium`: it disturbs daily life, but the student can manage for a day or two
 - `low`: small or cosmetic, or still mostly working
 
-Start with the given `severity`. Go one step higher if `similar_problems_in_30_days` is 5 or more,
-because the same fault keeps coming back. An angry or urgent tone alone changes nothing.
+Start with the given `severity`. An angry or urgent tone alone changes nothing.
 
 ## reason
 

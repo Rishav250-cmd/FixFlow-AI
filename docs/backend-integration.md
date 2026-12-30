@@ -5,8 +5,8 @@ the Scheduling and Follow-up agents, and the periodic follow-up worker.
 The local checks use synthetic data. The main graph and the approval endpoint
 now use these servers, so the steps under "Scheduling and admin approval" are
 built. See [graph-design.md](graph-design.md) and
-[backend/api](../backend/api/README.md). The follow-up worker is not connected
-to the Complaint MCP server yet.
+[backend/api](../backend/api/README.md). The follow-up worker uses the Complaint
+MCP server and runs outside the graph.
 
 ## Start the services
 
@@ -75,12 +75,13 @@ live campus data.
   returns `follow_up_result` with the action, reason and, when recorded,
   a delivery event. The existing client calls Notification's
   `create_in_app_notification`.
-- Implement a complaint source with async `candidate_ids()` and
+- `ComplaintCases` in `backend/jobs/complaint_cases.py` is the source for real
+  complaints. Any source needs async `candidate_ids()` and
   `open_case(complaint_id)`, an async context manager. It must load the
   current case, serialize checks with status or deadline changes, and save
   `follow_up_events` on successful exit. A plain list or stale MCP snapshot
-  does not provide this guarantee. Agree on a guarded operation with
-  Complaint MCP when the authoritative source is remote.
+  does not provide this guarantee. The real source uses the Complaint tools
+  `claim_follow_up` and `save_follow_up`.
 - Supply `status`, `cycle_id`, `due_at`, optional `remind_at`, and the
   reminder and escalation recipient IDs. Keep recipient IDs stable within
   a cycle, use a new cycle on reopening, and persist delivery receipts.
@@ -88,7 +89,7 @@ live campus data.
   complaint receipt was saved.
 - Run `backend.jobs.follow_up.run_periodically(source, interval_seconds)`
   in a dedicated worker, or schedule `scan_once(source)` externally.
-  The current CLI requires `--demo` and uses synthetic SQLite cases.
+  The CLI checks real complaints. With `--demo` it uses synthetic SQLite cases.
   Choose the real deadlines, recipients and worker interval with the team.
 
 ## Verification before the pull request

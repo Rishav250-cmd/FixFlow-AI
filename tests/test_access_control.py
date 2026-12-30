@@ -9,7 +9,8 @@ import jwt
 from starlette.requests import Request
 
 from backend.api import auth
-from backend.api.auth import (current_admin, current_student, current_user, hash_password, is_right_password,
+from backend.api.auth import (current_admin, current_student, current_technician, current_user, hash_password,
+                              is_right_password,
                               make_token, read_token)
 from backend.api.errors import ApiError
 
@@ -108,7 +109,8 @@ class TestAccessControl(unittest.TestCase):
         self.assertEqual(db.execute.call_args.args[1], ("S01",))
 
     def test_each_check_accepts_only_its_own_role(self):
-        for check, allowed in ((current_student, "student"), (current_admin, "admin")):
+        for check, allowed in ((current_student, "student"), (current_technician, "technician"),
+                               (current_admin, "admin")):
             for role in ("student", "technician", "admin"):
                 user = {"user_id": "X01", "role": role}
                 with self.subTest(check=check.__name__, role=role):

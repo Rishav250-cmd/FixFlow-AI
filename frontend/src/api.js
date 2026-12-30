@@ -70,3 +70,31 @@ export const getComplaint = (id) =>
 
 export const createComplaint = (data) =>
   isMock ? mock.createComplaint(data) : request('/complaints', { method: 'POST', body: data })
+
+// The pages below are not for students. Demo mode always has a student, so it needs no answers for them.
+
+const sendJson = (path, method, body) =>
+  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+/** What waits for an admin, the most urgent first. */
+export const getApprovals = () => request('/approvals?page_size=100')
+
+/** For example decide(id, { action: 'approve' }). The booking follows a moment after the answer. */
+export const decide = (approvalId, decision) =>
+  sendJson(`/approvals/${encodeURIComponent(approvalId)}/decision`, 'POST', decision)
+
+export const getTechnicians = () => request('/technicians')
+
+/** Free times. The window is { window_start, window_end, duration_minutes }. */
+export const getSlots = (technicianId, window) =>
+  request(`/technicians/${encodeURIComponent(technicianId)}/slots?${new URLSearchParams(window)}`)
+
+/** The status is in_progress or resolved. The note is only for resolved. */
+export const updateStatus = (id, status, note) =>
+  sendJson(`/complaints/${encodeURIComponent(id)}/status`, 'PATCH', { status, ...(note && { note }) })
+
+export function addAfterPhoto(id, file) {
+  const data = new FormData()
+  data.append('photo', file)
+  return request(`/complaints/${encodeURIComponent(id)}/photos`, { method: 'POST', body: data })
+}

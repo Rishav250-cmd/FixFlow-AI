@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. There is no admin page yet, so admins approve through the API. The technician, notification, audit log and dashboard endpoints are not built yet.
+A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. Admins approve on the Approvals page, and technicians start and finish their jobs. The notification, audit log and dashboard endpoints are not built yet.
 
 ### Prerequisites
 
@@ -263,7 +263,17 @@ Log in with your `TEST_PASSWORD` and one of these emails: `s01@example.test` to 
 
 See [backend/api/README.md](backend/api/README.md) for examples and limits.
 
-### 6. Start the frontend
+### 6. Start the follow-up worker
+
+It sends a reminder after the appointment and an escalation after the deadline. It needs the database and the Complaint and Notification servers:
+
+```bash
+python -m backend.jobs.follow_up     # add --demo for made-up cases
+```
+
+See [backend/agents/FOLLOW_UP.md](backend/agents/FOLLOW_UP.md).
+
+### 7. Start the frontend
 
 ```bash
 cd frontend
@@ -271,7 +281,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Without an API address, the pages run in demo mode: there is no login, they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
+Open `http://localhost:5173`. Students can report a problem, see their complaints and open one. Admins can approve, change or reject a proposal on the Approvals page. Technicians can start a job, add a photo and mark it as done. Without an API address, the pages run in demo mode: there is no login, they use made-up answers from `src/mockApi.js` and send nothing. To use the real API from step 5, set its address in `frontend/.env.local` and restart the frontend:
 
 ```
 VITE_API_URL=http://localhost:8080/api/v1
@@ -286,7 +296,7 @@ Open the frontend at `http://localhost:5173`, not `127.0.0.1`, because the API a
 | `LLM_PROVIDER` | `gemini` |
 | `GOOGLE_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | The Gemini model for the agents, `gemini-3.5-flash-lite` in `.env.example`. If it is empty, the code uses `gemini-3.8-flash`. |
-| `DATABASE_URL` | PostgreSQL database with pgvector, used by the API and all four MCP servers above. The API also keeps paused graph runs there. |
+| `DATABASE_URL` | PostgreSQL database with pgvector, used by the API, the follow-up worker and all four MCP servers above. The API also keeps paused graph runs there. |
 | `AUTH_SECRET` | Signs the login tokens. At least 32 random characters. The API does not start without it. |
 | `TEST_PASSWORD` | The password for all synthetic accounts, used by `backend.api.set_test_passwords` |
 | `FIXFLOW_PHOTO_DIR` | Optional. Where the API stores photos. The default is `data/uploads/`, which Git ignores. |
@@ -332,7 +342,7 @@ npm test
 npm run build
 ```
 
-The tests need no API key. The database, Scheduling, Maintenance, approval and API tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
+The tests need no API key. The database, Scheduling, Maintenance, approval, follow-up worker and API tests are skipped unless you set `TEST_DATABASE_URL`, see [mcp_servers/complaint/README.md](mcp_servers/complaint/README.md).
 
 ### Live check of the Complaint Analysis agent
 
