@@ -48,10 +48,9 @@ update under `follow_up_result`. Bind the following dependencies when registerin
   authoritative complaint store. It yields the **current** record or `None`.
   It must serialize checks with resolution, reopening and deadline edits for
   that complaint, and persist changes to `follow_up_events` on successful
-  exit. An ordinary unlocked snapshot cannot provide that guarantee. A
-  production adapter requires team agreement; the demo implements only an
-  in-memory version. If the store is remote, expose an equivalent guarded
-  operation through Complaint MCP instead of giving the agent database access.
+  exit. An ordinary unlocked snapshot cannot provide that guarantee. For real
+  complaints, `ComplaintCases` in `backend/jobs/complaint_cases.py` does this
+  with the Complaint tools `claim_follow_up` and `save_follow_up`.
 - The record contains `complaint_id`, `status`, `cycle_id`, `due_at`, optional
   `remind_at`, `reminder_recipient_id`, `escalation_recipient_id` and a
   `follow_up_events` dictionary keyed by event ID. The case owner supplies
@@ -72,6 +71,22 @@ update under `follow_up_result`. Bind the following dependencies when registerin
 case. The source reopens the current case under a guard before the agent
 decides. Each scan opens a fresh Notification MCP session. A failed case is
 logged and the scan continues. The next scan retries outstanding work.
+
+### Run it with real complaints
+
+Set `DATABASE_URL` in `.env` and start the Complaint and Notification MCP servers. Then run:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.jobs.follow_up
+```
+
+It checks every 60 seconds, or as set with `--interval-seconds`. Add `--once` for a single scan.
+Only open complaints with a deadline are checked. Linked duplicates are left out. The graph saves
+the deadline after a booking.
+
+The worker claims each complaint before the check and saves what was sent afterwards. A second
+worker waits for the claim, then sees that the message was sent. If a worker stops in between, the
+claim ends within 60 seconds. The next check uses the same event ID, so nobody is told twice.
 
 ### Try two scans on your laptop
 
@@ -108,12 +123,8 @@ to fresh file paths. The demo uses SQLite transactions to serialize overlapping
 checks, including across processes. A successful delivery with a lost receipt
 can be retried using the same Phase 5 event ID.
 
-### Deployment handoff
+### Deployment
 
 Run the job in a dedicated worker process, or schedule a one-shot invocation.
-Rishav's production adapter must provide async `candidate_ids()` and the
-guarded `open_case(id)` contract above, backed by durable complaint records and
-audit history. Pass that source to `run_periodically(source, interval_seconds)`
-or `scan_once(source)` and configure the worker's Notification MCP endpoint.
-The CLI currently requires `--demo` because the authoritative Complaint MCP
-adapter is pending. The demo store is for local verification.
+Set `DATABASE_URL`, `FIXFLOW_COMPLAINT_URL` and `FIXFLOW_NOTIFICATION_URL` for
+it. The demo store is for local verification only.

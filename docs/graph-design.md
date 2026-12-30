@@ -10,6 +10,7 @@ branches, the approval pause and the MCP tools each agent needs. It is built in
 | `approval`, `admin_review` | Work. Admins answer them through `POST /approvals/{approval_id}/decision`. |
 | `confirm`, `follow_up`, `close` | Work |
 | Saved runs | In PostgreSQL. Paused and interrupted runs survive a restart of the API. |
+| Follow-up worker, outside the graph | Works with real complaints, see section 8 |
 | "Try again" for a failed run | Not built |
 | Knowledge Base, emergency fast-path | Not built |
 
@@ -334,7 +335,8 @@ and the frontend only ever reads those through the API.
 ## 8. Follow-up
 
 The `follow_up` node only saves a plan, because a graph should not stay open for days. The
-existing worker, `backend/jobs/follow_up.py`, then checks each case.
+worker, `backend/jobs/follow_up.py`, then checks each case with the Follow-up agent. It runs as its
+own program: `python -m backend.jobs.follow_up`.
 
 | Value | Rule |
 | --- | --- |
@@ -344,7 +346,9 @@ existing worker, `backend/jobs/follow_up.py`, then checks each case.
 | Reminder goes to | The assigned technician |
 | Escalation goes to | The admin who approved the job, from `assignment["decided_by"]` |
 
-The worker must only list complaints that have a deadline and are not linked duplicates.
+The worker lists only open complaints that have a deadline and are not linked duplicates. It claims
+each one with `claim_follow_up`, so its status cannot change during the check, and ends the claim
+with `save_follow_up`. Two workers, or a worker that stops halfway, still send each message once.
 
 **Known gap:** a complaint has no deadline until it is approved, so nothing chases a slow
 admin. For now the approval queue shows how long each complaint has waited.
