@@ -13,7 +13,9 @@ from functools import partial
 from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import get_runtime
 from langgraph.types import RetryPolicy, interrupt
 
 from backend.agents.analysis import analyse
@@ -209,8 +211,26 @@ def after_confirm(state):
     return "follow_up" if state["assignment"] else "schedule"
 
 
-def build_graph(*, model=None, call=call_tool, load_photo=None, checkpointer=None):
-    """The checkpointer keeps paused runs. The API uses PostgreSQL. The default, memory, is for tests."""
+def with_log(name, node, log_step):
+    """Report each result before LangGraph saves it. After a crash in between, the step runs again with the
+    same ID, so log_step can skip what it already has. An error is not reported here: it may be retried."""
+    async def run(state: ComplaintState):
+        step_id = get_runtime().execution_info.task_id
+        try:
+            update = await node(state)
+        except GraphInterrupt:
+            await log_step(state, name, step_id, None)
+            raise
+        await log_step(state, name, step_id, update)
+        return update
+    return run
+
+
+def build_graph(*, model=None, call=call_tool, load_photo=None, checkpointer=None, log_step=None):
+    """The checkpointer keeps paused runs. The API uses PostgreSQL. The default, memory, is for tests.
+
+    log_step(state, node name, step ID, update) is called when a step ends. The update is None at a pause.
+    """
     builder = StateGraph(ComplaintState)
     for name, node in {
         "analyse": partial(analyse, model=model, call=call, load_photo=load_photo),
@@ -224,6 +244,8 @@ def build_graph(*, model=None, call=call_tool, load_photo=None, checkpointer=Non
         "follow_up": partial(follow_up, call=call),
         "close": partial(close, call=call),
     }.items():
+        if log_step:
+            node = with_log(name, node, log_step)
         builder.add_node(name, node, retry_policy=RetryPolicy(max_attempts=3))
 
     builder.add_edge(START, "analyse")

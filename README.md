@@ -193,7 +193,7 @@ fixflow/
 
 ## Getting started
 
-A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. Admins approve on the Approvals page, and technicians start and finish their jobs. The notification, audit log and dashboard endpoints are not built yet.
+A complaint now runs from the student's form to a confirmed booking, with an admin's approval in between. Admins approve on the Approvals page, and technicians start and finish their jobs. Every graph step is in the audit log, which admins can read through the API. The audit log page, the notification endpoints and the dashboard are not built yet.
 
 ### Prerequisites
 
@@ -327,7 +327,7 @@ Never commit your `.env` file.
 
 - **Human approval:** assignments and notifications go out only after an admin approves
 - **Access control:** students see only their own complaints; staff see what their role needs
-- **Audit log:** every agent action and MCP tool call is recorded
+- **Audit log:** every graph step and admin decision is recorded
 - **Synthetic data:** FixFlow is built and tested with sample records, not real student data. Hostel names and room counts come from the MNNIT website; room number formats are a project assumption. See [data/seed/README.md](data/seed/README.md).
 
 ## Testing

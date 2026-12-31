@@ -306,7 +306,7 @@ most 100.
 {
   "items": [
     {"id": 501, "created_at": "2027-01-03T10:00:02+05:30", "cycle_id": "1", "node": "analyse",
-     "event": "node_finished", "message": "Understood as an electrical problem", "details": null}
+     "event": "node_finished", "message": "We read your complaint. Category: Electrical.", "details": null}
   ],
   "last_id": 501,
   "workflow_stage": "investigating"
@@ -315,8 +315,11 @@ most 100.
 
 - **Students** get only steps that have a student-friendly message, and `details` is always
   `null`. They never see the proposal before it is approved.
-- **Admins** get every step. `message` can be `null`, and `details` holds the tool calls and
-  reasons.
+- **Admins** get every step. `message` can be `null`, and `details` holds the step's result, such
+  as the department or the slot. Written reasons are in `GET /approvals`. Tool calls are not logged yet.
+- **Events:** each step has one row, `node_finished` or `failed`. The two steps that wait for an
+  admin have `paused` and then `resumed`. `node_started` is not logged, because `workflow_stage`
+  already shows the running step.
 
 **Live updates:** the frontend asks again every 2 seconds with `after=last_id`, and stops
 when the stage is `done` or `failed`. At `awaiting_approval` or `needs_admin_review`, every
@@ -467,7 +470,7 @@ Errors: `not_found`.
 ### `GET /audit-log`
 
 Role: admin. Optional filters: `complaint_id`, `actor_id`, `event`, `from`, `to`. Newest
-first. There is no endpoint to change or delete entries.
+first. `from` and `to` need an offset and are included. There is no endpoint to change or delete entries.
 
 ```json
 {

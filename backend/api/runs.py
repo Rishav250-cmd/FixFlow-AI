@@ -15,6 +15,7 @@ from backend.orchestrator.checkpoints import open_saver
 from backend.orchestrator.graph import build_graph
 from mcp_servers.complaint.store import as_json, database
 
+from . import audit
 from .photos import load_photo
 
 
@@ -29,15 +30,22 @@ continued = set()  # runs that were continued at the start. asyncio itself does 
 
 # What the database knows about a run. A run is a dict with at least complaint_id and cycle_id.
 
+def set_stage(db, run, stage):
+    db.execute("UPDATE complaints SET workflow_stage = %s, updated_at = now() "
+               "WHERE complaint_id = %s AND cycle_id = %s", (stage, run["complaint_id"], run["cycle_id"]))
+
+
 def save_stage(run, stage):
     with database() as db:
-        db.execute("UPDATE complaints SET workflow_stage = %s, updated_at = now() "
-                   "WHERE complaint_id = %s AND cycle_id = %s", (stage, run["complaint_id"], run["cycle_id"]))
+        set_stage(db, run, stage)
 
 
-def save_failed(run):
+def save_failed(run, error=None, step=None):
+    """The step is the (name, ID) of the graph step that failed, or None if no step was running."""
     try:
-        save_stage(run, "failed")
+        with database() as db:
+            set_stage(db, run, "failed")
+            audit.add_failure(db, run, error, step)
     except Exception:
         log.exception("The failure of %s could not be saved", run["complaint_id"])
 
@@ -79,13 +87,17 @@ async def run_graph(run, value=None):
     The value is the admin's answer, or None to continue after the last saved step. A new complaint
     is its own first value.
     """
+    step = None  # the one that is running
     try:
         async with open_saver() as saver:
-            graph = build_graph(load_photo=load_photo, checkpointer=saver)
+            graph = build_graph(load_photo=load_photo, checkpointer=saver, log_step=audit.log_step)
             # "sync" saves each step before the next one starts.
             async for task in graph.astream(value, settings(run), stream_mode="tasks", durability="sync"):
                 if "input" in task:  # a node starts. The other events say that it finished.
+                    step = task["name"], task["id"]
                     await run_in_threadpool(save_stage, run, STAGE[task["name"]])
+                elif not task["error"]:
+                    step = None
             saved = await graph.aget_state(settings(run))
         if saved.interrupts:  # the pause has already set the stage
             await run_in_threadpool(save_pause, run, saved.interrupts[0])
@@ -93,9 +105,9 @@ async def run_graph(run, value=None):
             raise RuntimeError(f"The graph stopped before {', '.join(saved.next)}")
         else:
             await run_in_threadpool(save_stage, run, "done")
-    except Exception:
+    except Exception as error:
         log.exception("The graph failed for %s", run["complaint_id"])
-        await run_in_threadpool(save_failed, run)
+        await run_in_threadpool(save_failed, run, error, step)
 
 
 async def start_graph(state):

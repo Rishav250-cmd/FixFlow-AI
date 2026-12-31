@@ -5,7 +5,7 @@ The API between the frontend and the agents. The full agreement is in
 
 | Built | Not built yet |
 | --- | --- |
-| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, `PATCH /complaints/{complaint_id}/status`, `POST /complaints/{complaint_id}/photos`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision`, `GET /technicians`, `GET /technicians/{technician_id}/slots` | Every other endpoint in the contract |
+| `POST /auth/login`, `GET /auth/me`, `GET /buildings`, `POST /complaints`, `GET /complaints`, `GET /complaints/{complaint_id}`, `PATCH /complaints/{complaint_id}/status`, `POST /complaints/{complaint_id}/photos`, photo links, `GET /approvals`, `POST /approvals/{approval_id}/decision`, `GET /technicians`, `GET /technicians/{technician_id}/slots`, `GET /complaints/{complaint_id}/trace`, `GET /audit-log` | Every other endpoint in the contract |
 
 ## Run it
 
@@ -100,6 +100,20 @@ anyone twice. Only a run that stopped before its first step was saved becomes `f
 Run only one copy of the API. A second copy would continue the same runs again when it starts. Photo
 links work only with the copy that made them.
 
+## Audit log
+
+Every graph step adds one row to `audit_log` when it ends: the complaint, the step, its result and
+the time. All of it is in [audit.py](audit.py).
+
+- **Once:** the row is written just before LangGraph saves the step. If the API stops in between, the
+  step runs again with the same ID, and the second row is skipped.
+- **Pauses:** `approval` and `admin_review` have two rows, `paused` and `resumed`.
+- **No secrets:** only fields named in `step_result` are saved. For an error, only its type is saved.
+- **Reading:** admins use `GET /audit-log`. `GET /complaints/{complaint_id}/trace` shows a student only
+  the safe messages about their own complaint.
+
+If a row cannot be saved, the step counts as failed. Tool calls are not logged yet.
+
 ## Photos
 
 The API looks at the first bytes of each file, not at its name. Photos get random names and
@@ -115,7 +129,7 @@ A damaged photo gets `photo_type`. A photo over 50 million pixels gets `photo_to
 ## Tests
 
 ```bash
-TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api tests.test_approvals
+TEST_DATABASE_URL=postgresql://fixflow:fixflow@127.0.0.1:5432/fixflow python -m unittest tests.test_api tests.test_approvals tests.test_audit
 ```
 
 They create their own database and delete it afterwards. The LLM is faked.

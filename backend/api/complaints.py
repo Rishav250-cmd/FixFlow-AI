@@ -12,7 +12,7 @@ from backend.orchestrator.state import Category, Level
 from data.seed.room_rules import is_valid_room
 from mcp_servers.complaint.store import as_json, database
 
-from . import photos as photo_storage
+from . import audit, photos as photo_storage
 from .auth import CurrentStudent, CurrentUser
 from .errors import ApiError, invalid_input
 from .runs import save_failed, start_graph
@@ -140,9 +140,9 @@ async def submit_complaint(
     state = first_state(complaint, paths)
     try:
         await run_in_threadpool(save_photo_rows, complaint["complaint_id"], student["user_id"], paths)
-    except Exception:
+    except Exception as error:
         await run_in_threadpool(photo_storage.delete, paths)
-        await run_in_threadpool(save_failed, state)
+        await run_in_threadpool(save_failed, state, error)
         raise
 
     background.add_task(start_graph, state)  # starts after the answer is sent
@@ -209,3 +209,17 @@ def list_complaints(user: CurrentUser, status: Status | None = None,
 @router.get("/complaints/{complaint_id}")
 def get_complaint(request: Request, user: CurrentUser, complaint_id: str):
     return read_detail(request, user, complaint_id.replace("\0", "").upper())
+
+
+@router.get("/complaints/{complaint_id}/trace")
+def get_trace(user: CurrentUser, complaint_id: str, after: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0):
+    if user["role"] == "technician":
+        raise ApiError("not_allowed", "Only students and admins can do this.")
+    complaint_id = complaint_id.replace("\0", "").upper()
+    with database() as db:
+        row = db.execute(f"SELECT c.workflow_stage FROM complaints c WHERE c.complaint_id = %(id)s "
+                         f"AND {VISIBLE[user['role']]}", {"id": complaint_id, "me": user["user_id"]}).fetchone()
+        if row is None:
+            raise ApiError("not_found", "This complaint does not exist.")
+        items = audit.read_trace(db, complaint_id, after, user["role"] == "admin")
+    return {"items": items, "last_id": items[-1]["id"] if items else after, "workflow_stage": row["workflow_stage"]}

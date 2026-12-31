@@ -189,16 +189,18 @@ class TestApprovals(ApprovalCase):
 
     def test_each_decision_is_in_the_audit_log(self):
         complaint_id, item = self.submit()
-        self.assertEqual(self.sql("SELECT count(*) FROM audit_log"), [(0,)])
+        self.assertEqual(self.sql("SELECT count(*) FROM audit_log WHERE event = 'decision_made'"), [(0,)])
         self.decide(item, action="approve")
-        rows = self.sql("SELECT complaint_id, cycle_id, actor_type, actor_id, event, details FROM audit_log")
+        rows = self.sql("SELECT complaint_id, cycle_id, actor_type, actor_id, event, details FROM audit_log "
+                        "WHERE event = 'decision_made'")
         held = item["proposal"]["reservation"]
         self.assertEqual(rows, [(complaint_id, "1", "user", "A01", "decision_made", {
             "approval_id": item["approval_id"], "kind": "approval", "action": "approve", "values": None,
             "reason": None, **{key: held[key] for key in ("technician_id", "start", "end")}})])
         _, second = self.submit(FAN, answer(None), ROUTE)
         self.decide(second, action="reject", reason="No")
-        self.assertEqual(self.sql("SELECT details->>'action', details->>'reason' FROM audit_log ORDER BY id"),
+        self.assertEqual(self.sql("SELECT details->>'action', details->>'reason' FROM audit_log "
+                                  "WHERE event = 'decision_made' ORDER BY id"),
                          [("approve", None), ("reject", "No")])
 
     def test_without_an_audit_entry_there_is_no_decision(self):
@@ -270,7 +272,7 @@ class TestApprovals(ApprovalCase):
             with self.subTest(body=body):
                 self.assert_error(self.decide(item, **body), 422, "invalid_input", fields)
         self.assertEqual(self.waiting()["approval_id"], item["approval_id"])
-        self.assertEqual(self.sql("SELECT count(*) FROM audit_log"), [(0,)])
+        self.assertEqual(self.sql("SELECT count(*) FROM audit_log WHERE event = 'decision_made'"), [(0,)])
         self.assertEqual([status for status, _ in self.bookings(complaint_id)], ["held"])
 
     def test_a_repeated_approval_does_not_book_twice(self):
@@ -279,7 +281,7 @@ class TestApprovals(ApprovalCase):
         for body in ({"action": "approve"}, {"action": "reject", "reason": "Changed my mind"}):
             self.assert_error(self.decide(item, **body), 409, "already_decided")
         self.assert_booked_once(complaint_id)
-        self.assertEqual(self.sql("SELECT count(*) FROM audit_log"), [(1,)])
+        self.assertEqual(self.sql("SELECT count(*) FROM audit_log WHERE event = 'decision_made'"), [(1,)])
 
     def test_clicks_at_the_same_time_count_once(self):
         complaint_id, item = self.submit()
@@ -288,7 +290,7 @@ class TestApprovals(ApprovalCase):
         self.assertEqual(sorted(codes), [202] + [409] * 5)
         self.assert_booked_once(complaint_id)
         self.assertEqual(self.calls.count("confirm_appointment"), 1)
-        self.assertEqual(self.sql("SELECT count(*) FROM audit_log"), [(1,)])
+        self.assertEqual(self.sql("SELECT count(*) FROM audit_log WHERE event = 'decision_made'"), [(1,)])
 
     def test_giving_the_same_answer_to_the_graph_again_does_not_book_twice(self):
         complaint_id, item = self.submit()
